@@ -196,8 +196,9 @@ body{margin:0;min-height:100vh;background:#f3f5f8;color:#1d1d1f;
   cursor:pointer;padding:0 4px;flex-shrink:0}
 .chat-input-area{padding:10px 12px;border-top:1px solid #eee;display:flex;gap:8px;
   align-items:center;background:#fff;width:100%;max-width:100%}
-.chat-input-area input[type="text"]{flex:1 1 0;min-width:0;padding:11px 14px;border:none;
-  background:#f2f2f7;border-radius:22px;outline:none;font-size:15px}
+.chat-input-area #msg-input{flex:1 1 0;min-width:0;padding:11px 14px;border:none;
+  background:#f2f2f7;border-radius:18px;outline:none;font-size:15px;font-family:inherit;
+  resize:none;min-height:42px;max-height:140px;line-height:1.45;overflow-y:auto;white-space:pre-wrap}
 .icon-btn{border:none;background:#f2f2f7;color:#333;width:38px;height:38px;border-radius:50%;
   font-size:18px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
 .icon-btn:disabled{opacity:.4;cursor:not-allowed}
@@ -274,7 +275,7 @@ body.admin-view .chat-input-wrap{display:none!important}
   .chat-main.mobile-hide{display:none!important}
   .chat-list-view{width:100%;border-right:none}
   .chat-input-area{padding:8px 8px;gap:6px}
-  .chat-input-area input[type="text"]{padding:10px 12px;font-size:16px}
+  .chat-input-area #msg-input{padding:10px 12px;font-size:16px}
   .icon-btn{width:34px;height:34px;font-size:16px}
   .chat-send-btn{padding:9px 13px;font-size:13px}
   .quota-hint{display:none}
@@ -458,7 +459,7 @@ body.admin-view .chat-input-wrap{display:none!important}
                 <span id="img-quota-hint" class="quota-hint"></span>
                 <input id="img-file-input" type="file" accept="image/*" class="hidden">
                 <input id="group-avatar-change-input" type="file" accept="image/*" class="hidden">
-                <input type="text" id="msg-input" placeholder="輸入訊息..." disabled>
+                <textarea id="msg-input" placeholder="輸入訊息...（Shift + Enter 換行）" rows="1" disabled></textarea>
                 <button class="chat-send-btn" id="chat-send-btn" type="button" disabled>傳送</button>
               </div>
             </div>
@@ -1453,7 +1454,7 @@ body.admin-view .chat-input-wrap{display:none!important}
         ids.forEach(function(id){if(!last||(msgs[id].ts||0)>(last.ts||0)) last=msgs[id];});
         if(last){
           var pv='';
-          if(last.type==='image') pv='📷 圖片'; else pv=last.text||'';
+          if(last.type==='image') pv='📷 圖片'; else if(last.type==='textfile') pv='📄 文字檔'; else pv=last.text||'';
           lastMsgCache['f:'+fuid]={ts:last.ts,preview:pv,type:last.type};
         }else delete lastMsgCache['f:'+fuid];
         readRef.once('value').then(function(rs){
@@ -1493,7 +1494,7 @@ body.admin-view .chat-input-wrap{display:none!important}
           ids.forEach(function(id){if(!last||(msgs[id].ts||0)>(last.ts||0)) last=msgs[id];});
           if(last){
             var pv='';
-            if(last.type==='image') pv='📷 圖片'; else pv=last.text||'';
+            if(last.type==='image') pv='📷 圖片'; else if(last.type==='textfile') pv='📄 文字檔'; else pv=last.text||'';
             lastMsgCache['g:'+gid]={ts:last.ts,preview:pv,type:last.type};
           }else delete lastMsgCache['g:'+gid];
           readRef.once('value').then(function(rs){
@@ -2301,15 +2302,7 @@ body.admin-view .chat-input-wrap{display:none!important}
     var myReadPath = (kind === 'friend')
       ? 'private_chats/' + chatIdFor(currentUid, id) + '/read/' + currentUid
       : 'groups/' + id + '/read/' + currentUid;
-    // 打開聊天室後，立即清除該聊天室的未讀數量
-    if (kind === 'friend') {
-      unreadCache['f:' + id] = 0;
-    } else {
-      unreadCache['g:' + id] = 0;
-    }
 
-    updateUnreadBadges();
-    renderThreadList();
     var stop = listenRecentMessages(messagesRef, state, function() {
       renderMessages(state.msgs, kind, cid, state.peerReadTs, state.groupReads);
       db().ref(myReadPath).set(window.firebase.database.ServerValue.TIMESTAMP).catch(function(){});
@@ -2391,6 +2384,18 @@ body.admin-view .chat-input-wrap{display:none!important}
     if (Object.keys(updates).length) db().ref().update(updates).catch(function(e) { console.warn('群組訊息已讀回報失敗', e); });
   }
 
+  function downloadTextFile(content, filename) {
+    var blob = new Blob(["\uFEFF", content || ""], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "文字訊息.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
   function renderMessages(msgs, kind, cid, peerReadTs, groupReads) {
     removeAllRows();
     var sorted = Object.keys(msgs).map(function(id) { return [id, msgs[id]]; });
@@ -2441,6 +2446,29 @@ body.admin-view .chat-input-wrap{display:none!important}
         expired.className = 'img-expired';
         expired.textContent = '圖片已過期';
         bubble.appendChild(expired);
+      } else if (msg.type === 'textfile') {
+        var fileCard = document.createElement('div');
+        fileCard.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:180px;max-width:260px;';
+        var fileIcon = document.createElement('span');
+        fileIcon.textContent = '📄';
+        fileIcon.style.fontSize = '28px';
+        var fileInfo = document.createElement('div');
+        fileInfo.style.cssText = 'min-width:0;flex:1;';
+        var fileName = document.createElement('div');
+        fileName.textContent = msg.fileName || '文字訊息.txt';
+        fileName.style.cssText = 'font-weight:700;overflow-wrap:anywhere;';
+        var fileHint = document.createElement('div');
+        fileHint.textContent = '多行文字檔';
+        fileHint.style.cssText = 'font-size:11px;opacity:.75;margin-top:3px;';
+        fileInfo.appendChild(fileName); fileInfo.appendChild(fileHint);
+        var downloadBtn = document.createElement('button');
+        downloadBtn.type = 'button'; downloadBtn.textContent = '下載';
+        downloadBtn.style.cssText = 'border:0;border-radius:14px;padding:7px 11px;cursor:pointer;font-weight:700;';
+        downloadBtn.addEventListener('click', function(e){
+          e.stopPropagation(); downloadTextFile(msg.text || '', msg.fileName || '文字訊息.txt');
+        });
+        fileCard.appendChild(fileIcon); fileCard.appendChild(fileInfo); fileCard.appendChild(downloadBtn);
+        bubble.appendChild(fileCard);
       } else {
         bubble.appendChild(linkifyText(msg.text || ''));
       }
@@ -2453,7 +2481,7 @@ body.admin-view .chat-input-wrap{display:none!important}
         quote.appendChild(rqLabel);
         var rqText = document.createElement('span');
         rqText.className = 'rq-text';
-        var preview = msg.replyTo.type === 'image' ? '📷 圖片' : (msg.replyTo.text || '');
+        var preview = msg.replyTo.type === 'image' ? '📷 圖片' : (msg.replyTo.type === 'textfile' ? '📄 文字檔' : (msg.replyTo.text || ''));
         rqText.textContent = preview;
         quote.appendChild(rqText);
         quote.addEventListener('click', function(e) {
@@ -2597,24 +2625,34 @@ body.admin-view .chat-input-wrap{display:none!important}
 
   chatSendBtn.addEventListener('click', function() {
     if (sendingMessage || !activeChat.type) return;
-    var text = msgInput.value.trim();
-    if (!text) return;
+    var rawText = msgInput.value;
+    if (!rawText.trim()) return;
+    var lineCount = rawText.split(/\r\n|\r|\n/).length;
+    var isTextFile = lineCount >= 5;
+    var messageText = isTextFile ? rawText : rawText.trim();
+    var fileName = '文字訊息_' + new Date().toLocaleString('zh-TW').replace(/[\/:*?"<>|\s]/g, '_') + '.txt';
     sendingMessage = true;
     chatSendBtn.disabled = true;
-    // 先同步清空並鎖定按鈕，避免網路回應較慢時連按造成重複訊息。
     msgInput.value = '';
+    msgInput.style.height = '42px';
     stopTyping();
-    var sendPromise = sendMessage(text, 'text');
+    var sendPromise = isTextFile
+      ? sendMessage(messageText, 'textfile', { fileName: fileName })
+      : sendMessage(messageText, 'text');
     clearReply();
     sendPromise.then(function() {
-      // 已成功送出，不需再處理輸入框。
+      // 已成功送出。
     }).catch(function(e) {
-      if (!msgInput.value.trim()) msgInput.value = text;
+      if (!msgInput.value.trim()) msgInput.value = rawText;
       alert('傳送失敗：' + errorMessage(e));
     }).finally(function() {
       sendingMessage = false;
       chatSendBtn.disabled = !activeChat.type;
     });
+  });
+  msgInput.addEventListener('input', function() {
+    this.style.height = '42px';
+    this.style.height = Math.min(this.scrollHeight, 140) + 'px';
   });
   msgInput.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -2687,7 +2725,7 @@ body.admin-view .chat-input-wrap{display:none!important}
       items.forEach(function (it) {
         var li = document.createElement('li');
         li.className = 'friend-item';
-        var preview = it.last ? (it.last.type === 'image' ? '📷 圖片' : (it.last.text || '')) : '（無訊息）';
+        var preview = it.last ? (it.last.type === 'image' ? '📷 圖片' : (it.last.type === 'textfile' ? '📄 文字檔' : (it.last.text || ''))) : '（無訊息）';
         if (preview.length > 40) preview = preview.substring(0, 40) + '…';
         li.innerHTML =
           '<span class="friend-avatar" style="display:flex;align-items:center;justify-content:center;background:#eef3fb;font-size:16px;">💬</span>' +
@@ -2727,7 +2765,7 @@ body.admin-view .chat-input-wrap{display:none!important}
       items.forEach(function (it) {
         var li = document.createElement('li');
         li.className = 'friend-item';
-        var preview = it.last ? (it.last.type === 'image' ? '📷 圖片' : (it.last.text || '')) : '（無訊息）';
+        var preview = it.last ? (it.last.type === 'image' ? '📷 圖片' : (it.last.type === 'textfile' ? '📄 文字檔' : (it.last.text || ''))) : '（無訊息）';
         if (preview.length > 40) preview = preview.substring(0, 40) + '…';
         li.innerHTML =
           '<img class="friend-avatar" style="border-radius:12px;" src="' + escapeHtml(it.g.avatar || fallbackAvatar) + '" onerror="this.onerror=null;this.src=\'' + fallbackAvatar + '\'">' +
