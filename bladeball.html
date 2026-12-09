@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>刀刃球 · 大廳對戰</title>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #0b0f1c;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+        .game-container {
+            background: #1a1f2f;
+            padding: 1.5rem 1.5rem 1.8rem;
+            border-radius: 3rem 3rem 2rem 2rem;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.8), inset 0 1px 4px rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 2rem;
+            background: #0d1220;
+            box-shadow: inset 0 0 40px #00000055, 0 0 0 2px #3e4a66, 0 0 0 5px #0f1422;
+            cursor: default;
+            touch-action: none;
+            width: 1000px;
+            height: 600px;
+        }
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1.2rem;
+            color: #d0e0ff;
+            text-shadow: 0 2px 3px black;
+            font-weight: bold;
+            padding: 0 1rem;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .player-tag {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            font-size: 1rem;
+            background: #20273f;
+            padding: 0.3rem 1rem;
+            border-radius: 3rem;
+            box-shadow: inset 0 3px 6px #00000066, 0 2px 0 #4a5b82;
+        }
+        .p1-color {
+            color: #5fc1ff;
+            text-shadow: 0 0 10px #2f8fff;
+        }
+        .p2-color {
+            color: #ff7b7b;
+            text-shadow: 0 0 10px #ff3b3b;
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            background: #0f1422;
+            padding: 0.3rem 1.2rem;
+            border-radius: 2rem;
+            box-shadow: inset 0 2px 8px black;
+        }
+        .block-cooldown {
+            width: 60px;
+            height: 8px;
+            background: #2a334b;
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 4px black;
+        }
+        .block-cooldown-fill {
+            height: 100%;
+            width: 100%;
+            background: #5fc1ff;
+            transition: width 0.05s linear;
+        }
+        .ball-target {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1rem;
+        }
+        .ball-icon {
+            width: 16px;
+            height: 16px;
+            background: radial-gradient(circle at 30% 30%, #fff, #b0b0b0);
+            border-radius: 50%;
+            box-shadow: 0 0 10px #b0c8ff;
+        }
+        .ball-icon.red {
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #cc0000);
+            box-shadow: 0 0 15px #ff3b3b;
+        }
+        .reset-btn {
+            background: #2d3b5a;
+            border: none;
+            color: white;
+            font-weight: bold;
+            padding: 0.5rem 1.5rem;
+            border-radius: 2rem;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #121a2a, 0 4px 10px black;
+            transition: all 0.05s ease;
+            letter-spacing: 0.5px;
+        }
+        .reset-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #121a2a, 0 4px 10px black;
+        }
+        .controls {
+            display: flex;
+            gap: 1.5rem;
+            font-size: 0.85rem;
+            color: #8d9fc9;
+            margin-top: 0.8rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .key {
+            background: #2a334b;
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-weight: bold;
+            color: #cfdbff;
+            box-shadow: inset 0 -2px 0 #0f1422;
+        }
+        .game-over-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3rem;
+            font-weight: 900;
+            color: #ffd966;
+            text-shadow: 0 0 30px #ffaa00, 0 0 60px #ff6600;
+            pointer-events: none;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+        .game-over-message.show {
+            opacity: 1;
+        }
+        .canvas-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .state-label {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: #1e2940;
+            color: #8d9fc9;
+            white-space: nowrap;
+        }
+        /* 模式選擇畫面 */
+        .mode-select {
+            position: absolute;
+            inset: 0;
+            background: #0b0f1cee;
+            backdrop-filter: blur(6px);
+            border-radius: 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 2rem;
+            z-index: 100;
+            padding: 2rem;
+            transition: opacity 0.3s;
+        }
+        .mode-select.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .mode-title {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #d0e0ff;
+            text-shadow: 0 0 20px #3a9eff;
+            letter-spacing: 2px;
+        }
+        .mode-buttons {
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .mode-btn {
+            background: #20273f;
+            border: 2px solid #3e4a66;
+            color: #d0e0ff;
+            padding: 1.5rem 2rem;
+            border-radius: 1.5rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 6px 0 #121a2a, 0 8px 20px black;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 150px;
+        }
+        .mode-btn:hover {
+            background: #2a3350;
+            border-color: #5fc1ff;
+            transform: translateY(-3px);
+            box-shadow: 0 9px 0 #121a2a, 0 12px 25px black;
+        }
+        .mode-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 #121a2a, 0 8px 20px black;
+        }
+        .mode-btn .icon {
+            font-size: 2rem;
+        }
+        .mode-btn .desc {
+            font-size: 0.75rem;
+            font-weight: normal;
+            color: #8d9fc9;
+        }
+        /* AI 難度選擇 */
+        .difficulty-select {
+            display: flex;
+            gap: 0.8rem;
+            margin-top: -0.5rem;
+        }
+        .diff-btn {
+            background: #20273f;
+            border: 2px solid #3e4a66;
+            color: #d0e0ff;
+            padding: 0.6rem 1.2rem;
+            border-radius: 1rem;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 3px 0 #121a2a;
+        }
+        .diff-btn:hover {
+            background: #2a3350;
+            border-color: #5fc1ff;
+        }
+        .diff-btn.active {
+            background: #2a3350;
+            border-color: #5fc1ff;
+            box-shadow: 0 0 15px #5fc1ff88;
+        }
+        .matchmaking-status {
+            color: #ffd966;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-shadow: 0 0 20px #ffaa00;
+            min-height: 2rem;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .waiting-overlay {
+            position: absolute;
+            inset: 0;
+            background: #0b0f1cee;
+            backdrop-filter: blur(6px);
+            border-radius: 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 1.5rem;
+            z-index: 90;
+        }
+        .waiting-overlay.hidden {
+            display: none;
+        }
+        .lobby-actions {
+            position: absolute;
+            inset: 12px 12px auto;
+            z-index: 20;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .lobby-actions > * { pointer-events: auto; }
+        .lobby-card {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            max-width: 72%;
+            padding: 10px;
+            border: 1px solid #53688f;
+            border-radius: 16px;
+            background: #10182be8;
+            color: #d0e0ff;
+        }
+        .lobby-card button, .shop-item button {
+            border: 1px solid #49618c;
+            border-radius: 10px;
+            background: #243452;
+            color: white;
+            padding: 9px 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lobby-card button:hover, .shop-item button:hover { background: #31517d; }
+        .lobby-account { width: 100%; color: #a9badc; font-size: .85rem; }
+        .server-lobby-status { width: 100%; color: #ffd966; font-size: .82rem; font-weight: 700; }
+        .touch-controls {
+            position: absolute;
+            inset: auto 16px 16px;
+            z-index: 30;
+            display: none;
+            align-items: end;
+            justify-content: space-between;
+            pointer-events: none;
+            touch-action: none;
+        }
+        .joystick {
+            width: 130px;
+            height: 130px;
+            border: 2px solid #8da7d577;
+            border-radius: 50%;
+            background: #14213caa;
+            position: relative;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        .joystick-knob {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            left: 39px;
+            top: 39px;
+            border-radius: 50%;
+            background: #8dbaffcc;
+            box-shadow: 0 0 18px #5fc1ff99;
+        }
+        .touch-right-controls { display:flex; align-items:end; gap:10px; }
+        .touch-block {
+            width: 92px;
+            height: 92px;
+            border-radius: 50%;
+            border: 2px solid #fff4;
+            background: #d64d5dcc;
+            color: white;
+            font-size: 1rem;
+            font-weight: 900;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        .touch-block:active { background: #ff6b6b; transform: scale(.94); }
+        .shop-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 120;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            background: #080c18eF;
+        }
+        .shop-panel {
+            width: min(560px, 100%);
+            max-height: 90%;
+            overflow: auto;
+            padding: 22px;
+            border: 1px solid #53688f;
+            border-radius: 20px;
+            background: #151e32;
+            color: #d0e0ff;
+        }
+        .shop-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+        .shop-items { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-top:16px; }
+        .shop-item { padding:14px; border:1px solid #334766; border-radius:14px; background:#1b2942; }
+        .shop-item p { color:#9fb1d3; font-size:.88rem; min-height:2.4em; }
+        .shop-item button:disabled { opacity:.5; cursor:not-allowed; }
+        .mode-btn.server-mode { border-color:#e3b34d; }
+        @media (max-width: 700px) {
+            body { align-items: stretch; }
+            .game-container { width:100vw; height:100dvh; padding:8px; border-radius:0; display:flex; flex-direction:column; }
+            .canvas-wrapper { flex:1; min-height:0; width:100%; display:flex; align-items:center; }
+            canvas { width:100%; height:auto; max-height:100%; border-radius:14px; }
+            .info-panel { gap:5px; margin-top:5px; padding:0; font-size:.8rem; }
+            .player-tag { gap:4px; padding:4px 6px; font-size:.75rem; }
+            .player-tag > span:nth-child(2) { display:none; }
+            .status-badge { gap:3px; padding:3px; }
+            .block-cooldown { width:32px; }
+            .controls, .game-container > div:last-child { display:none !important; }
+            .touch-controls { display:flex; }
+            .game-container.local-mode .joystick { width:100px; height:100px; }
+            .game-container.local-mode .joystick-knob { width:40px; height:40px; left:28px; top:28px; }
+            .game-container.local-mode .touch-block { width:64px; height:64px; font-size:.8rem; }
+            .game-container.local-mode .touch-right-controls { gap:4px; }
+            .lobby-actions { inset:6px 6px auto; }
+            .lobby-card { max-width:100%; gap:5px; padding:7px; }
+            .lobby-card button { padding:7px; font-size:.75rem; }
+            .lobby-account { font-size:.72rem; }
+            .server-lobby-status { font-size:.7rem; }
+            .mode-select { border-radius:14px; gap:1rem; padding:1rem; }
+            .mode-title { font-size:1.35rem; }
+            .mode-btn { min-width:125px; padding:1rem; font-size:1rem; }
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #2a334b;
+            border-top-color: #5fc1ff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <link rel="stylesheet" href="menu.css">
+    <div id="nav_bar"></div>
+    <script src="menu.js"></script>
+<div class="game-container">
+    <div class="canvas-wrapper">
+        <canvas id="gameCanvas" width="1000" height="600"></canvas>
+        <div id="gameOverMsg" class="game-over-message"></div>
+        <div id="lobbyActions" class="lobby-actions hidden">
+            <div class="lobby-card">
+                <div id="accountStatus" class="lobby-account">未登入：仍可配對；登入後可保存金幣與特效</div>
+                <div id="serverLobbyStatus" class="server-lobby-status">多人回合自動開始，等候玩家加入…</div>
+                <button id="lobbyLocal">👥 同螢幕</button>
+                <button id="lobbyOnline">🌐 線上配對</button>
+                <button id="lobbyServer">🏟️ 自動多人回合</button>
+                <button id="lobbyAI">🤖 對電腦</button>
+                <button id="openShop">🛒 商店</button>
+                <button id="backToLobby" class="hidden">↩ 回大廳</button>
+            </div>
+            <div class="lobby-card"><span>金幣 <b id="coinBalance">0</b></span></div>
+        </div>
+        <div id="touchControls" class="touch-controls">
+            <div id="joystick" class="joystick" aria-label="移動搖桿"><div id="joystickKnob" class="joystick-knob"></div></div>
+            <div class="touch-right-controls">
+                <div id="joystick2" class="joystick hidden" aria-label="玩家二移動搖桿"><div id="joystickKnob2" class="joystick-knob"></div></div>
+                <button id="touchBlock" class="touch-block" aria-label="格擋">格擋</button>
+                <button id="touchBlock2" class="touch-block hidden" aria-label="玩家二格擋">格擋</button>
+            </div>
+        </div>
+        <div id="shopOverlay" class="shop-overlay hidden">
+            <section class="shop-panel">
+                <div class="shop-head"><h2>✨ 特效商店</h2><button id="closeShop" class="reset-btn">關閉</button></div>
+                <p id="shopLoginHint">登入後購買結果會保存到帳號；未登入仍能配對遊玩。</p>
+                <a id="loginLink" href="login.html" style="color:#8fc5ff;">前往登入</a>
+                <div class="shop-items">
+                    <article class="shop-item"><h3>擊殺特效：星爆</h3><p>淘汰對手時綻放星形粒子。</p><button data-effect="kill-star" data-price="50">購買 50 金幣</button></article>
+                    <article class="shop-item"><h3>攻擊特效：霓虹球</h3><p>攻擊球帶有霓虹拖尾。</p><button data-effect="attack-neon" data-price="40">購買 40 金幣</button></article>
+                </div>
+                <p id="shopMessage" role="status"></p>
+            </section>
+        </div>
+        <div id="modeSelect" class="mode-select">
+            <div class="mode-title">⚔️ 選擇遊戲模式</div>
+            <div class="mode-buttons">
+                <button class="mode-btn" id="modeLocal">
+                    <span class="icon">👥</span>
+                    <span>自己對自己</span>
+                    <span class="desc">同螢幕雙人對戰</span>
+                </button>
+                <button class="mode-btn" id="modeOnline">
+                    <span class="icon">🌐</span>
+                    <span>線上配對</span>
+                    <span class="desc">與另一位玩家即時對戰</span>
+                </button>
+                <button class="mode-btn server-mode" id="modeServer">
+                    <span class="icon">🏟️</span>
+                    <span>大廳大亂鬥</span>
+                    <span class="desc">大廳滿 2 人自動開局</span>
+                </button>
+                <button class="mode-btn" id="modeAI">
+                    <span class="icon">🤖</span>
+                    <span>對電腦</span>
+                    <span class="desc">與 AI 對手較量</span>
+                </button>
+            </div>
+            <div id="difficultyContainer" class="difficulty-select hidden">
+                <button class="diff-btn" data-diff="easy">簡單</button>
+                <button class="diff-btn active" data-diff="normal">普通</button>
+                <button class="diff-btn" data-diff="hard">困難</button>
+            </div>
+            <div id="matchmakingStatus" class="matchmaking-status"></div>
+        </div>
+        <div id="waitingOverlay" class="waiting-overlay hidden">
+            <div class="spinner"></div>
+            <div style="color:#d0e0ff; font-size:1.2rem;" id="waitingText">正在尋找對手...</div>
+            <button class="reset-btn" id="cancelMatchmaking" style="background:#5a2d2d;">取消</button>
+        </div>
+    </div>
+    <div class="info-panel">
+        <div class="player-tag p1-color">
+            <span id="p1NameLabel">🔵 玩家 1</span>
+            <span style="font-size:0.8rem;">WASD · <span class="key">F</span> 格擋</span>
+            <div class="status-badge">
+                <span id="p1StateLabel" class="state-label">就緒</span>
+                <div class="block-cooldown"><div id="p1CooldownFill" class="block-cooldown-fill" style="width:100%; background:#5fc1ff;"></div></div>
+            </div>
+        </div>
+        <div class="ball-target">
+            <span id="targetText" style="font-size:0.95rem;">⚪ 鎖定中</span>
+            <span class="ball-icon" id="ballIcon"></span>
+        </div>
+        <div class="player-tag p2-color">
+            <span id="p2NameLabel">🔴 玩家 2</span>
+            <span style="font-size:0.8rem;">方向鍵 · <span class="key">L</span> 格擋</span>
+            <div class="status-badge">
+                <span id="p2StateLabel" class="state-label">就緒</span>
+                <div class="block-cooldown"><div id="p2CooldownFill" class="block-cooldown-fill" style="width:100%; background:#ff7b7b;"></div></div>
+            </div>
+        </div>
+    </div>
+    <div class="controls">
+        <span><span class="key">W A S D</span> 移動</span>
+        <span><span class="key">F</span> / <span class="key">L</span> 格擋</span>
+        <span>⚔️ 球變紅時格擋反彈！</span>
+    </div>
+    <div style="display: flex; justify-content: center; margin-top: 0.8rem;">
+        <button class="reset-btn" id="resetButton">重新開始</button>
+    </div>
+</div>
+<script>
+    (function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameOverMsg = document.getElementById('gameOverMsg');
+        const targetText = document.getElementById('targetText');
+        const ballIcon = document.getElementById('ballIcon');
+        const p1CooldownFill = document.getElementById('p1CooldownFill');
+        const p2CooldownFill = document.getElementById('p2CooldownFill');
+        const p1StateLabel = document.getElementById('p1StateLabel');
+        const p2StateLabel = document.getElementById('p2StateLabel');
+        const modeSelect = document.getElementById('modeSelect');
+        const matchmakingStatus = document.getElementById('matchmakingStatus');
+        const serverLobbyStatus = document.getElementById('serverLobbyStatus');
+        const waitingOverlay = document.getElementById('waitingOverlay');
+        const waitingText = document.getElementById('waitingText');
+        const cancelMatchmakingBtn = document.getElementById('cancelMatchmaking');
+        const lobbyActions = document.getElementById('lobbyActions');
+        const shopOverlay = document.getElementById('shopOverlay');
+        const accountStatus = document.getElementById('accountStatus');
+        const coinBalance = document.getElementById('coinBalance');
+        const shopMessage = document.getElementById('shopMessage');
+
+        const W = 1000, H = 600;
+        let gameActive = false;
+        let winner = null;
+        let currentMode = null;
+        let aiDifficulty = 'normal';
+        let isAuthority = true;
+        let lobbyPosition = { x: W / 2, y: H / 2 };
+        let lobbyKeys = { up: false, down: false, left: false, right: false };
+        let currentUser = null;
+        let playerSave = { coins: 0, ownedEffects: [], equipped: {} };
+        let appliedStateVersion = 0;
+        let remoteInput = { up: false, down: false, left: false, right: false, block: 0 };
+        let lastRemoteBlock = 0;
+        let activeEffectParticles = [];
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB6ddhbgcV0aUgezkJVr61XMrJkcFWYzxI",
+            authDomain: "project-245615336743.firebaseapp.com",
+            databaseURL: "https://project-161757768102958224-default-rtdb.firebaseio.com",
+            projectId: "project-245615336743",
+            storageBucket: "project-245615336743.firebasestorage.app",
+            messagingSenderId: "245615336743",
+            appId: "1:245615336743:web:5f1b46b5a74668a2ac5d02"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const auth = firebase.auth();
+        const SAVE_PATH = 'raingod_accounts';
+        const GAME_SAVE_ID = 'blade-ball';
+
+        // 線上配對相關
+        let roomId = null;
+        let playerRole = null; // 'host' 或 'guest'
+        let matchmakingTimeout = null;
+        let isWaitingForOpponent = false;
+        let opponentId = null;
+        let opponentName = '訪客';
+        let myId = null; // 自己的唯一 ID
+
+        // 玩家屬性
+        const player1 = {
+            x: 250, y: 300, r: 22, vx: 0, vy: 0,
+            speed: 4.8,
+            color: '#3a9eff', glow: '#2f8fff', name: '玩家 1',
+            alive: true,
+            blockState: 'ready',
+            blockTimer: 0,
+            activeWindow: 0.4,
+            missCooldown: 1.6,
+            blockCooldownMax: 1.6,
+            blockCooldown: 0,
+            blockTriggered: false,
+            blockFlash: 0,
+            lastBlockKey: false,
+            keys: { w: false, a: false, s: false, d: false, f: false }
+        };
+
+        const player2 = {
+            x: 750, y: 300, r: 22, vx: 0, vy: 0,
+            speed: 4.8,
+            color: '#ff5e5e', glow: '#ff3b3b', name: '玩家 2',
+            alive: true,
+            blockState: 'ready',
+            blockTimer: 0,
+            activeWindow: 0.4,
+            missCooldown: 1.6,
+            blockCooldownMax: 1.6,
+            blockCooldown: 0,
+            blockTriggered: false,
+            blockFlash: 0,
+            lastBlockKey: false,
+            keys: { arrowUp: false, arrowLeft: false, arrowDown: false, arrowRight: false, l: false }
+        };
+
+        const ball = {
+            x: W / 2, y: H / 2, r: 16,
+            vx: 0, vy: 0,
+            baseSpeed: 0.7,
+            currentSpeed: 0.7,
+            maxSpeed: 18,
+            target: null,
+            homing: false,
+            lockDelay: 1.0,
+            color: '#ffffff',
+            glow: '#aac9ff',
+            curveDirX: 0, curveDirY: 0,
+            turnRate: 0,
+            curveTimer: 0,
+            lastAttacker: null,
+            prevX: W / 2, prevY: H / 2
+        };
+
+        let shakeIntensity = 0;
+        let hitstopTimer = 0;
+
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playParrySound(speed) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const freq = 300 + Math.min(speed * 30, 600);
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.5, now + 0.12);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+        }
+
+        function playHitSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(50, now + 0.25);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+
+        // ====== AI 設定 (電腦不移動) ======
+        const aiConfig = {
+            easy: { reactionTime: 0.35, blockProb: 0.55, blockRange: 100 },
+            normal: { reactionTime: 0.22, blockProb: 0.78, blockRange: 120 },
+            hard: { reactionTime: 0.12, blockProb: 0.95, blockRange: 150 }
+        };
+        let ai = { config: aiConfig.normal, lastBlockAttempt: 0, attemptKey: null };
+
+        function updateAI(dt) {
+            if (currentMode !== 'ai' || !player2.alive || !gameActive) return;
+            const dx = ball.x - player2.x;
+            const dy = ball.y - player2.y;
+            const dist = Math.hypot(dx, dy);
+            const cfg = ai.config;
+            const attemptKey = `${ball.target || 'none'}:${ball.lastAttacker || 'initial'}`;
+            if (attemptKey !== ai.attemptKey) {
+                ai.attemptKey = attemptKey;
+                ai.lastBlockAttempt = 0;
+            }
+            if (ball.target !== 'p2' || !ball.homing || player2.blockState !== 'ready') return;
+
+            const collisionRange = player2.r + ball.r;
+            const reactionDistance = ball.currentSpeed * 60 * cfg.reactionTime;
+            const triggerDistance = Math.min(cfg.blockRange, collisionRange + reactionDistance);
+            if (dist <= triggerDistance && dist > collisionRange && !ai.lastBlockAttempt) {
+                ai.lastBlockAttempt = 1;
+                if (Math.random() < cfg.blockProb) startBlock(player2, 'p2');
+            }
+        }
+
+        // ====== 重置 ======
+        function resetGame() {
+            gameActive = false;
+            winner = null;
+            gameOverMsg.classList.remove('show');
+            gameOverMsg.textContent = '';
+            shakeIntensity = 0;
+            hitstopTimer = 0;
+
+            player1.x = 250; player1.y = 300; player1.vx = 0; player1.vy = 0;
+            player1.alive = true; player1.blockState = 'ready'; player1.blockTimer = 0;
+            player1.blockTriggered = false; player1.blockFlash = 0; player1.lastBlockKey = false;
+
+            player2.x = 750; player2.y = 300; player2.vx = 0; player2.vy = 0;
+            player2.alive = true; player2.blockState = 'ready'; player2.blockTimer = 0;
+            player2.blockTriggered = false; player2.blockFlash = 0; player2.lastBlockKey = false;
+
+            ball.x = W / 2; ball.y = H / 2; ball.vx = 0; ball.vy = 0;
+            ball.currentSpeed = ball.baseSpeed; ball.target = null; ball.homing = false;
+            ball.lockDelay = 1.0; ball.color = '#ffffff'; ball.glow = '#aac9ff';
+            ball.curveDirX = 0; ball.curveDirY = 0; ball.turnRate = 0; ball.curveTimer = 0;
+            ball.lastAttacker = null;
+            ball.prevX = W / 2; ball.prevY = H / 2;
+
+            ai.lastBlockAttempt = 0;
+            ai.attemptKey = null;
+            resetKeys();
+            updateAllUI();
+        }
+
+        function startGame() {
+            resetGame();
+            if (currentMode === 'ai') setPlayerNames(currentDisplayName(), '電腦');
+            else if (currentMode === 'local') setPlayerNames(currentDisplayName(), '玩家 2');
+            document.querySelector('.game-container').classList.toggle('local-mode', currentMode === 'local');
+            document.querySelector('.info-panel').classList.remove('hidden');
+            document.querySelector('.controls').classList.toggle('hidden', currentMode === 'online');
+            player1.killEffect = playerSave.equipped.kill || '';
+            player1.attackEffect = playerSave.equipped.attack || '';
+            player2.killEffect = playerSave.equipped.kill || '';
+            player2.attackEffect = playerSave.equipped.attack || '';
+            gameActive = true;
+            modeSelect.classList.add('hidden');
+            waitingOverlay.classList.add('hidden');
+            lobbyActions.classList.remove('hidden');
+            document.getElementById('backToLobby').classList.remove('hidden');
+            document.getElementById('lobbyLocal').classList.add('hidden');
+            document.getElementById('lobbyOnline').classList.add('hidden');
+            document.getElementById('lobbyServer').classList.add('hidden');
+            document.getElementById('lobbyAI').classList.add('hidden');
+            document.getElementById('joystick2').classList.toggle('hidden', currentMode !== 'local');
+            document.getElementById('touchBlock2').classList.toggle('hidden', currentMode !== 'local');
+            matchmakingStatus.textContent = '';
+            isWaitingForOpponent = false;
+            if (currentMode === 'ai') ai.config = aiConfig[aiDifficulty] || aiConfig.normal;
+        }
+
+        function showLobby() {
+            gameActive = false;
+            currentMode = null;
+            document.querySelector('.game-container').classList.remove('local-mode');
+            document.querySelector('.info-panel').classList.remove('hidden');
+            document.querySelector('.controls').classList.remove('hidden');
+            lobbyActions.classList.remove('hidden');
+            document.getElementById('backToLobby').classList.add('hidden');
+            ['lobbyLocal', 'lobbyOnline', 'lobbyServer', 'lobbyAI'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+            document.getElementById('joystick2').classList.add('hidden');
+            document.getElementById('touchBlock2').classList.add('hidden');
+            modeSelect.classList.add('hidden');
+            waitingOverlay.classList.add('hidden');
+            gameOverMsg.classList.remove('show');
+            shopOverlay.classList.add('hidden');
+            resetKeys();
+            stopOnlineSession();
+            startServerMode();
+        }
+
+        function resetKeys() {
+            for (let k in player1.keys) player1.keys[k] = false;
+            for (let k in player2.keys) player2.keys[k] = false;
+        }
+
+        function updateAllUI() {
+            updateTargetUI();
+            updatePlayerUI(player1, p1CooldownFill, p1StateLabel);
+            updatePlayerUI(player2, p2CooldownFill, p2StateLabel);
+        }
+
+        function updateTargetUI() {
+            if (!gameActive) { targetText.textContent = '⚪ 等待中'; ballIcon.className = 'ball-icon'; return; }
+            if (ball.target === 'p1') { targetText.textContent = `🔴 鎖定 ${player1.name}`; ballIcon.className = 'ball-icon red'; }
+            else if (ball.target === 'p2') { targetText.textContent = `🔴 鎖定 ${player2.name}`; ballIcon.className = 'ball-icon red'; }
+            else { targetText.textContent = '⚪ 鎖定中'; ballIcon.className = 'ball-icon'; }
+        }
+
+        function updatePlayerNameLabels() {
+            document.getElementById('p1NameLabel').textContent = `🔵 ${player1.name}`;
+            document.getElementById('p2NameLabel').textContent = `🔴 ${player2.name}`;
+        }
+
+        function setPlayerNames(p1Name, p2Name) {
+            player1.name = p1Name || '玩家 1';
+            player2.name = p2Name || '玩家 2';
+            updatePlayerNameLabels();
+            updateTargetUI();
+        }
+
+        function updatePlayerUI(player, fillEl, labelEl) {
+            if (!player.alive) { fillEl.style.width = '0%'; labelEl.textContent = '淘汰'; return; }
+            let percent = 0, stateText = '就緒', color = player === player1 ? '#5fc1ff' : '#ff7b7b';
+            if (player.blockState === 'active') { stateText = '格擋中'; percent = (player.blockTimer / player.activeWindow) * 100; color = '#ffd966'; }
+            else if (player.blockState === 'cooldown') { stateText = '硬直'; percent = (player.blockTimer / player.missCooldown) * 100; color = '#6b7b9b'; }
+            else { stateText = '就緒'; percent = 100; color = player === player1 ? '#5fc1ff' : '#ff7b7b'; }
+            fillEl.style.width = Math.max(0, Math.min(100, percent)) + '%';
+            fillEl.style.background = color;
+            labelEl.textContent = stateText;
+        }
+
+        function eliminatePlayer(player) {
+            if (!player.alive) return;
+            player.alive = false;
+            player.vx = 0; player.vy = 0;
+            player.blockState = 'ready'; player.blockTimer = 0;
+            shakeIntensity = 8;
+            playHitSound();
+            const attacker = ball.lastAttacker === 'p1' ? player1 : ball.lastAttacker === 'p2' ? player2 : null;
+            if (attacker && attacker.attackEffect === 'attack-neon') {
+                for (let i = 0; i < 28; i++) activeEffectParticles.push({
+                    x: player.x, y: player.y, vx: (Math.random() - .5) * 8,
+                    vy: (Math.random() - .5) * 8, life: .9, color: '#62f5ff'
+                });
+            }
+            if (player.killEffect === 'kill-star') {
+                for (let i = 0; i < 34; i++) activeEffectParticles.push({
+                    x: player.x, y: player.y, vx: (Math.random() - .5) * 10,
+                    vy: (Math.random() - .5) * 10, life: 1.1, color: '#ffd966'
+                });
+            }
+            checkGameOver();
+            if (gameActive) {
+                ball.x = W / 2; ball.y = H / 2; ball.vx = 0; ball.vy = 0;
+                ball.currentSpeed = ball.baseSpeed; ball.homing = false; ball.lockDelay = 1.2;
+                ball.target = null; ball.color = '#ffffff'; ball.glow = '#aac9ff'; ball.curveTimer = 0; ball.lastAttacker = null;
+                updateTargetUI();
+            }
+            updateAllUI();
+        }
+
+        function checkGameOver() {
+            if (!gameActive) return;
+            if (!player1.alive && !player2.alive) {
+                gameActive = false; gameOverMsg.textContent = '🤝 平手！'; gameOverMsg.classList.add('show');
+            } else             if (!player1.alive) {
+                gameActive = false; winner = 'p2'; gameOverMsg.textContent = `🔴 ${player2.name} 獲勝！`; gameOverMsg.classList.add('show');
+            } else if (!player2.alive) {
+                gameActive = false; winner = 'p1'; gameOverMsg.textContent = `🔵 ${player1.name} 獲勝！`; gameOverMsg.classList.add('show');
+            }
+            if (!gameActive && currentMode === 'online') {
+                const localWon = (playerRole === 'host' && winner === 'p1') || (playerRole === 'guest' && winner === 'p2');
+                if (localWon) awardCoins(10);
+                if (isAuthority && roomId) {
+                    if (publishOnlineState) publishOnlineState();
+                    else db.ref(`${ROOT}/rooms/${roomId}/state`).set(packState()).catch(err => console.error('結束狀態同步失敗', err));
+                    db.ref(`${ROOT}/rooms/${roomId}/status`).set('finished')
+                        .catch(err => console.error('結束狀態標記失敗', err));
+                    if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+                }
+            }
+        }
+
+        function pickNewTarget(excludeId) {
+            const alive = [];
+            if (player1.alive && 'p1' !== excludeId) alive.push('p1');
+            if (player2.alive && 'p2' !== excludeId) alive.push('p2');
+            if (alive.length === 0) { if (player1.alive) alive.push('p1'); if (player2.alive) alive.push('p2'); }
+            if (alive.length === 0) { ball.target = null; return; }
+            const newTarget = alive[Math.floor(Math.random() * alive.length)];
+            ball.target = newTarget; ball.homing = true; ball.lockDelay = 0.15;
+            ball.color = '#ff6b6b'; ball.glow = '#ff3b3b'; ball.curveTimer = 0;
+            updateTargetUI();
+        }
+
+        function startBlock(player, playerId) {
+            if (!player.alive || !gameActive) return;
+            if (player.blockState !== 'ready') return;
+            player.blockState = 'active'; player.blockTimer = player.activeWindow;
+            player.blockTriggered = false; player.blockFlash = 0.15;
+        }
+
+        function tryParry(player, playerId) {
+            if (player.blockState !== 'active' || player.blockTriggered) return false;
+            if (!ball.target || ball.target !== playerId || !ball.homing) return false;
+            const dynamicRadius = player.r + ball.r + 20 + ball.currentSpeed * 3;
+            const prevBallX = ball.prevX, prevBallY = ball.prevY;
+            const dx = ball.x - player.x, dy = ball.y - player.y;
+            const dist = Math.hypot(dx, dy);
+            let hit = dist < dynamicRadius;
+            if (!hit) {
+                const ax = prevBallX, ay = prevBallY, bx = ball.x, by = ball.y;
+                const cx = player.x, cy = player.y, r = dynamicRadius;
+                const abx = bx - ax, aby = by - ay, acx = cx - ax, acy = cy - ay;
+                const abLenSq = abx*abx + aby*aby;
+                if (abLenSq > 0.0001) {
+                    let t = (acx * abx + acy * aby) / abLenSq;
+                    t = Math.max(0, Math.min(1, t));
+                    const closestX = ax + t * abx, closestY = ay + t * aby;
+                    if (Math.hypot(closestX - cx, closestY - cy) < r) hit = true;
+                }
+            }
+            if (hit) { executeParry(player, playerId); return true; }
+            return false;
+        }
+
+        function executeParry(player, playerId) {
+            player.blockTriggered = true;
+            player.blockState = 'ready'; player.blockTimer = 0; player.blockFlash = 0.2;
+            ball.currentSpeed = Math.min(ball.currentSpeed * 1.05 + 1.8, ball.maxSpeed);
+            const dx = ball.x - player.x, dy = ball.y - player.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const nx = dx / dist, ny = dy / dist;
+            ball.x = player.x + nx * (player.r + ball.r + 8);
+            ball.y = player.y + ny * (player.r + ball.r + 8);
+            const otherId = playerId === 'p1' ? 'p2' : 'p1';
+            const otherPlayer = otherId === 'p1' ? player1 : player2;
+            if (otherPlayer.alive) { ball.target = otherId; }
+            else { ball.target = playerId; ball.lockDelay = 0.8; ball.homing = false; }
+            ball.curveDirX = nx; ball.curveDirY = ny;
+            ball.turnRate = 3.5 + ball.currentSpeed * 0.25; ball.curveTimer = 0.6;
+            ball.lastAttacker = playerId;
+            ball.vx = nx * ball.currentSpeed; ball.vy = ny * ball.currentSpeed;
+            shakeIntensity = 4 + ball.currentSpeed * 0.2;
+            hitstopTimer = 0.03;
+            playParrySound(ball.currentSpeed);
+            updateTargetUI();
+            updatePlayerUI(player, player === player1 ? p1CooldownFill : p2CooldownFill,
+                           player === player1 ? p1StateLabel : p2StateLabel);
+            if (currentMode === 'online') syncOnlineParry(playerId);
+        }
+
+        function updateBlockState(player, dt) {
+            if (player.blockState === 'ready') { player.blockTimer = 0; return; }
+            player.blockTimer -= dt;
+            if (player.blockTimer <= 0) {
+                if (player.blockState === 'active') { player.blockState = 'cooldown'; player.blockTimer = player.missCooldown; player.blockTriggered = false; }
+                else if (player.blockState === 'cooldown') { player.blockState = 'ready'; player.blockTimer = 0; }
+            }
+        }
+
+        function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+
+        function updatePhysics(dt) {
+            if (!gameActive) return;
+            if (currentMode === 'online' && isAuthority && remoteInput.block > lastRemoteBlock) {
+                lastRemoteBlock = remoteInput.block;
+                startBlock(player2, 'p2');
+            }
+            updateBlockState(player1, dt);
+            player1.blockFlash = Math.max(0, player1.blockFlash - dt);
+            if (player1.alive) {
+                const accel = 0.7;
+                if (player1.keys.w) player1.vy -= accel;
+                if (player1.keys.s) player1.vy += accel;
+                if (player1.keys.a) player1.vx -= accel;
+                if (player1.keys.d) player1.vx += accel;
+                const spd = Math.hypot(player1.vx, player1.vy);
+                if (spd > player1.speed) { player1.vx = (player1.vx / spd) * player1.speed; player1.vy = (player1.vy / spd) * player1.speed; }
+                player1.vx *= 0.92; player1.vy *= 0.92;
+                player1.x += player1.vx; player1.y += player1.vy;
+                player1.x = clamp(player1.x, player1.r, currentMode === 'local' ? W / 2 - player1.r : W - player1.r);
+                player1.y = clamp(player1.y, player1.r, H - player1.r);
+            }
+            if (currentMode === 'ai') {
+                updateBlockState(player2, dt);
+                player2.blockFlash = Math.max(0, player2.blockFlash - dt);
+                updateAI(dt);
+            } else {
+                updateBlockState(player2, dt);
+                player2.blockFlash = Math.max(0, player2.blockFlash - dt);
+                if (player2.alive) {
+                    const accel = 0.7;
+                    if (currentMode === 'online' && isAuthority) {
+                        player2.keys.arrowUp = remoteInput.up;
+                        player2.keys.arrowDown = remoteInput.down;
+                        player2.keys.arrowLeft = remoteInput.left;
+                        player2.keys.arrowRight = remoteInput.right;
+                    }
+                    if (player2.keys.arrowUp) player2.vy -= accel;
+                    if (player2.keys.arrowDown) player2.vy += accel;
+                    if (player2.keys.arrowLeft) player2.vx -= accel;
+                    if (player2.keys.arrowRight) player2.vx += accel;
+                    const spd = Math.hypot(player2.vx, player2.vy);
+                    if (spd > player2.speed) { player2.vx = (player2.vx / spd) * player2.speed; player2.vy = (player2.vy / spd) * player2.speed; }
+                    player2.vx *= 0.92; player2.vy *= 0.92;
+                    player2.x += player2.vx; player2.y += player2.vy;
+                    player2.x = clamp(player2.x, currentMode === 'local' ? W / 2 + player2.r : player2.r, W - player2.r);
+                    player2.y = clamp(player2.y, player2.r, H - player2.r);
+                }
+            }
+            if (ball.lockDelay > 0) { ball.lockDelay -= dt; }
+            else {
+                if (!ball.target && gameActive) pickNewTarget();
+                if (ball.target && ball.homing) {
+                    const targetPlayer = ball.target === 'p1' ? player1 : player2;
+                    if (targetPlayer && targetPlayer.alive) {
+                        ball.prevX = ball.x; ball.prevY = ball.y;
+                        if (ball.curveTimer > 0) {
+                            ball.curveTimer -= dt;
+                            const tdx = targetPlayer.x - ball.x, tdy = targetPlayer.y - ball.y;
+                            const tdist = Math.hypot(tdx, tdy) || 1;
+                            const tDirX = tdx / tdist, tDirY = tdy / tdist;
+                            const curDirX = ball.vx / (ball.currentSpeed || 1);
+                            const curDirY = ball.vy / (ball.currentSpeed || 1);
+                            const lerpFactor = Math.min(1, ball.turnRate * dt);
+                            let newDirX = curDirX + (tDirX - curDirX) * lerpFactor;
+                            let newDirY = curDirY + (tDirY - curDirY) * lerpFactor;
+                            const newLen = Math.hypot(newDirX, newDirY) || 1;
+                            newDirX /= newLen; newDirY /= newLen;
+                            ball.vx = newDirX * ball.currentSpeed;
+                            ball.vy = newDirY * ball.currentSpeed;
+                        } else {
+                            const tdx = targetPlayer.x - ball.x, tdy = targetPlayer.y - ball.y;
+                            const tdist = Math.hypot(tdx, tdy);
+                            if (tdist > 1) { ball.vx = (tdx / tdist) * ball.currentSpeed; ball.vy = (tdy / tdist) * ball.currentSpeed; }
+                        }
+                        ball.x += ball.vx * dt * 60; ball.y += ball.vy * dt * 60;
+                        ball.x = clamp(ball.x, ball.r, W - ball.r);
+                        ball.y = clamp(ball.y, ball.r, H - ball.r);
+                        if (ball.target === 'p1' && player1.alive && player1.blockState === 'active') tryParry(player1, 'p1');
+                        if (ball.target === 'p2' && player2.alive && player2.blockState === 'active') tryParry(player2, 'p2');
+                        if (ball.target === 'p1' && player1.alive) {
+                            if (Math.hypot(ball.x - player1.x, ball.y - player1.y) < ball.r + player1.r) eliminatePlayer(player1);
+                        } else if (ball.target === 'p2' && player2.alive) {
+                            if (Math.hypot(ball.x - player2.x, ball.y - player2.y) < ball.r + player2.r) eliminatePlayer(player2);
+                        }
+                    } else {
+                        ball.target = null; ball.homing = false; ball.color = '#ffffff'; ball.glow = '#aac9ff';
+                        updateTargetUI();
+                    }
+                }
+            }
+            if (hitstopTimer > 0) hitstopTimer -= dt;
+            activeEffectParticles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= dt; });
+            activeEffectParticles = activeEffectParticles.filter(p => p.life > 0);
+            updatePlayerUI(player1, p1CooldownFill, p1StateLabel);
+            updatePlayerUI(player2, p2CooldownFill, p2StateLabel);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+            if (currentMode === 'server') {
+                drawServerArena();
+                return;
+            }
+            ctx.save();
+            if (shakeIntensity > 0) {
+                const sx = (Math.random() - 0.5) * shakeIntensity * 2;
+                const sy = (Math.random() - 0.5) * shakeIntensity * 2;
+                ctx.translate(sx, sy);
+            }
+            ctx.strokeStyle = '#1e2940'; ctx.lineWidth = 1;
+            for (let i = 0; i < W; i += 40) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, H); ctx.stroke(); }
+            for (let i = 0; i < H; i += 40) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(W, i); ctx.stroke(); }
+            if (currentMode === 'local') {
+                ctx.save();
+                ctx.fillStyle = '#5fc1ff08'; ctx.fillRect(0, 0, W / 2, H);
+                ctx.fillStyle = '#ff7b7b08'; ctx.fillRect(W / 2, 0, W / 2, H);
+                ctx.strokeStyle = '#d0e0ff88'; ctx.setLineDash([10, 10]); ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+                ctx.restore();
+            }
+            ctx.save(); ctx.shadowColor = '#2f4b80'; ctx.shadowBlur = 20;
+            ctx.beginPath(); ctx.arc(W/2, H/2, 100, 0, Math.PI*2);
+            ctx.strokeStyle = '#253450'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+            if (gameActive || (!player1.alive && !player2.alive)) {
+                ctx.save();
+                ctx.shadowColor = ball.glow; ctx.shadowBlur = ball.target ? 35 : 20;
+                const grad = ctx.createRadialGradient(ball.x - 8, ball.y - 8, 5, ball.x, ball.y, ball.r * 2);
+                grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, ball.color); grad.addColorStop(1, ball.target ? '#aa2222' : '#6688cc');
+                ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+                ctx.fillStyle = grad; ctx.fill();
+                ctx.shadowBlur = 15;
+                ctx.beginPath(); ctx.arc(ball.x - 5, ball.y - 5, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.restore();
+                if (ball.target && ball.homing && gameActive) {
+                    const tp = ball.target === 'p1' ? player1 : player2;
+                    if (tp && tp.alive) {
+                        ctx.save();
+                        ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(tp.x, tp.y);
+                        ctx.strokeStyle = '#ff3b3b55'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+            }
+            if (currentMode !== null) {
+                if (player1.alive) drawPlayer(player1, true);
+                else if (gameActive) { ctx.save(); ctx.globalAlpha = 0.25; drawPlayer(player1, false); ctx.restore(); }
+                if (player2.alive) drawPlayer(player2, false);
+                else if (gameActive) { ctx.save(); ctx.globalAlpha = 0.25; drawPlayer(player2, false); ctx.restore(); }
+                if (player1.alive) drawBlockEffect(player1, '#5fc1ff');
+                if (player2.alive) drawBlockEffect(player2, '#ff7b7b');
+            }
+            if (gameActive && ball.target) {
+                const tp = ball.target === 'p1' ? player1 : player2;
+                if (tp && tp.alive) drawTargetBorder(tp.x, tp.y, tp.r);
+            }
+            activeEffectParticles.forEach(p => {
+                ctx.save(); ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.life * 3, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            });
+            if (!gameActive && currentMode === null) drawPlayer({
+                x: lobbyPosition.x, y: lobbyPosition.y, r: 22,
+                color: '#87f0b0', glow: '#39d98a', name: currentDisplayName()
+            }, true);
+            ctx.restore();
+            if (hitstopTimer > 0) { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+        }
+
+        function drawPlayer(player, alive) {
+            ctx.save();
+            if (!alive) ctx.globalAlpha = 0.3;
+            ctx.shadowColor = player.glow; ctx.shadowBlur = 25;
+            const grad = ctx.createRadialGradient(player.x - 8, player.y - 8, 5, player.x, player.y, player.r * 1.8);
+            grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, player.color); grad.addColorStop(1, '#1a1f2f');
+            ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+            ctx.fillStyle = grad; ctx.fill();
+            ctx.shadowBlur = 18; ctx.beginPath();
+            const spikes = 10;
+            for (let i = 0; i < spikes; i++) {
+                const angle = (i / spikes) * Math.PI * 2, outerR = player.r * 1.2;
+                const x = player.x + Math.cos(angle) * outerR, y = player.y + Math.sin(angle) * outerR;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.closePath(); ctx.strokeStyle = player.glow; ctx.lineWidth = 3; ctx.stroke();
+            ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(player.x - 4, player.y - 4, player.r * 0.6, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff30'; ctx.fill(); ctx.strokeStyle = '#ffffff80'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.shadowBlur = 15; ctx.beginPath(); ctx.arc(player.x - 5, player.y - 5, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffffd0'; ctx.fill();
+            ctx.font = 'bold 11px "Segoe UI", monospace'; ctx.fillStyle = '#ffffffcc';
+            ctx.shadowColor = '#000000'; ctx.shadowBlur = 6;
+            ctx.fillText(player.name, player.x - 10, player.y - player.r - 12);
+            ctx.restore();
+        }
+
+        function drawBlockEffect(player, color) {
+            if (player.blockState === 'active') {
+                ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 30;
+                ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 14, 0, Math.PI * 2);
+                ctx.strokeStyle = color + 'cc'; ctx.lineWidth = 4; ctx.stroke();
+                ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 8, 0, Math.PI * 2);
+                ctx.strokeStyle = color + '66'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.restore();
+            }
+            if (player.blockFlash > 0) {
+                ctx.save(); ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 40;
+                ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 20, 0, Math.PI * 2);
+                ctx.strokeStyle = '#ffffff' + Math.floor(player.blockFlash * 255).toString(16).padStart(2, '0');
+                ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
+            }
+        }
+
+        function drawTargetBorder(x, y, radius) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, radius + 9, 0, Math.PI * 2);
+            ctx.strokeStyle = '#ff3b3b';
+            ctx.lineWidth = 4;
+            ctx.shadowColor = '#ff0000';
+            ctx.shadowBlur = 18;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            let dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+            if (gameActive && currentMode === 'server') updateServerRound(dt);
+            else if (gameActive && (currentMode !== 'online' || isAuthority)) updatePhysics(dt);
+            else if (currentMode === null) updateLobby(dt);
+            if (shakeIntensity > 0) {
+                shakeIntensity *= 0.88;
+                if (shakeIntensity < 0.1) shakeIntensity = 0;
+            }
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateLobby(dt) {
+            const accel = 500 * dt;
+            if (lobbyKeys.up) lobbyPosition.y -= accel;
+            if (lobbyKeys.down) lobbyPosition.y += accel;
+            if (lobbyKeys.left) lobbyPosition.x -= accel;
+            if (lobbyKeys.right) lobbyPosition.x += accel;
+            lobbyPosition.x = clamp(lobbyPosition.x, 30, W - 30);
+            lobbyPosition.y = clamp(lobbyPosition.y, 30, H - 30);
+        }
+
+        function handleKeyDown(e) {
+            const key = e.key;
+            if (key.startsWith('Arrow')) e.preventDefault();
+            initAudio();
+            if (key === 'w' || key === 'W' || key === 'ArrowUp') lobbyKeys.up = true;
+            if (key === 's' || key === 'S' || key === 'ArrowDown') lobbyKeys.down = true;
+            if (key === 'a' || key === 'A' || key === 'ArrowLeft') lobbyKeys.left = true;
+            if (key === 'd' || key === 'D' || key === 'ArrowRight') lobbyKeys.right = true;
+            if (!gameActive) return;
+            if (currentMode === 'server') {
+                if (key === 'w' || key === 'W' || key === 'ArrowUp') serverControl.up = true;
+                if (key === 's' || key === 'S' || key === 'ArrowDown') serverControl.down = true;
+                if (key === 'a' || key === 'A' || key === 'ArrowLeft') serverControl.left = true;
+                if (key === 'd' || key === 'D' || key === 'ArrowRight') serverControl.right = true;
+                if ((key === 'f' || key === 'F' || key === 'l' || key === 'L') && !player1.lastBlockKey) {
+                    serverBlockSequence++;
+                    serverControl.block = serverBlockSequence;
+                    player1.lastBlockKey = true;
+                }
+                return;
+            }
+            if (currentMode === 'online') {
+                if (playerRole === 'host') {
+                    if (key === 'w' || key === 'W') player1.keys.w = true;
+                    if (key === 'a' || key === 'A') player1.keys.a = true;
+                    if (key === 's' || key === 'S') player1.keys.s = true;
+                    if (key === 'd' || key === 'D') player1.keys.d = true;
+                    if ((key === 'f' || key === 'F') && !player1.lastBlockKey) {
+                        startBlock(player1, 'p1');
+                        player1.lastBlockKey = true;
+                    }
+                } else {
+                    if (key === 'w' || key === 'W' || key === 'ArrowUp') player2.keys.arrowUp = true;
+                    if (key === 'a' || key === 'A' || key === 'ArrowLeft') player2.keys.arrowLeft = true;
+                    if (key === 's' || key === 'S' || key === 'ArrowDown') player2.keys.arrowDown = true;
+                    if (key === 'd' || key === 'D' || key === 'ArrowRight') player2.keys.arrowRight = true;
+                    if ((key === 'f' || key === 'F' || key === 'l' || key === 'L') && !player2.lastBlockKey) {
+                        sendBlockInput();
+                        player2.lastBlockKey = true;
+                    }
+                }
+                return;
+            }
+            if (key === 'w' || key === 'W') player1.keys.w = true;
+            if (key === 'a' || key === 'A') player1.keys.a = true;
+            if (key === 's' || key === 'S') player1.keys.s = true;
+            if (key === 'd' || key === 'D') player1.keys.d = true;
+            if ((key === 'f' || key === 'F') && !player1.lastBlockKey) { startBlock(player1, 'p1'); player1.lastBlockKey = true; }
+            if (currentMode !== 'ai') {
+                if (key === 'ArrowUp') player2.keys.arrowUp = true;
+                if (key === 'ArrowLeft') player2.keys.arrowLeft = true;
+                if (key === 'ArrowDown') player2.keys.arrowDown = true;
+                if (key === 'ArrowRight') player2.keys.arrowRight = true;
+                if ((key === 'l' || key === 'L') && !player2.lastBlockKey) { startBlock(player2, 'p2'); player2.lastBlockKey = true; }
+            }
+        }
+
+        function handleKeyUp(e) {
+            const key = e.key;
+            if (key.startsWith('Arrow')) e.preventDefault();
+            if (key === 'w' || key === 'W' || key === 'ArrowUp') lobbyKeys.up = false;
+            if (key === 's' || key === 'S' || key === 'ArrowDown') lobbyKeys.down = false;
+            if (key === 'a' || key === 'A' || key === 'ArrowLeft') lobbyKeys.left = false;
+            if (key === 'd' || key === 'D' || key === 'ArrowRight') lobbyKeys.right = false;
+            if (key === 'w' || key === 'W' || key === 'ArrowUp') serverControl.up = false;
+            if (key === 's' || key === 'S' || key === 'ArrowDown') serverControl.down = false;
+            if (key === 'a' || key === 'A' || key === 'ArrowLeft') serverControl.left = false;
+            if (key === 'd' || key === 'D' || key === 'ArrowRight') serverControl.right = false;
+            if (key === 'w' || key === 'W') player1.keys.w = false;
+            if (key === 'a' || key === 'A') player1.keys.a = false;
+            if (key === 's' || key === 'S') player1.keys.s = false;
+            if (key === 'd' || key === 'D') player1.keys.d = false;
+            if (key === 'f' || key === 'F') player1.lastBlockKey = false;
+            if (currentMode === 'server' && (key === 'f' || key === 'F' || key === 'l' || key === 'L')) player1.lastBlockKey = false;
+            if (currentMode === 'online' && playerRole === 'guest' && (key === 'f' || key === 'F' || key === 'l' || key === 'L')) player2.lastBlockKey = false;
+            if (currentMode === 'server' && (key === 'f' || key === 'F' || key === 'l' || key === 'L')) player1.lastBlockKey = false;
+            if (key === 'ArrowUp') player2.keys.arrowUp = false;
+            if (key === 'ArrowLeft') player2.keys.arrowLeft = false;
+            if (key === 'ArrowDown') player2.keys.arrowDown = false;
+            if (key === 'ArrowRight') player2.keys.arrowRight = false;
+            if (key === 'l' || key === 'L') player2.lastBlockKey = false;
+        }
+
+        window.addEventListener('keydown', function(e) {
+            if (e.key.startsWith('Arrow') || e.key === ' ' || e.key === 'f' || e.key === 'F' || e.key === 'l' || e.key === 'L') e.preventDefault();
+        }, { passive: false });
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('keyup', handleKeyUp);
+        window.addEventListener('blur', () => { resetKeys(); lobbyKeys = { up:false, down:false, left:false, right:false }; player1.lastBlockKey = false; player2.lastBlockKey = false; });
+
+        // Matchmaking is claimed in a single RTDB transaction so two clients cannot take the same opponent.
+        let queueListener = null;
+        let stateListener = null;
+        let inputListener = null;
+        let roomListener = null;
+        let syncTimer = null;
+        let publishOnlineState = null;
+        let inputTimer = null;
+        let inputSequence = 0;
+        let roundLobbyListener = null;
+        let lobbyPresenceRef = null;
+        const ROOT = 'bladeBall';
+        const SERVER_LOBBY_CLIENT_VERSION = 1;
+
+        function getActiveServerLobbyIds(entries) {
+            return Object.keys(entries).filter(id =>
+                entries[id] &&
+                entries[id].clientVersion === SERVER_LOBBY_CLIENT_VERSION &&
+                Date.now() - (entries[id].lastSeen || entries[id].joinedAt || 0) < 120000
+            ).sort();
+        }
+
+        function generateId() {
+            return 'p_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        }
+
+        function currentDisplayName() {
+            const user = auth.currentUser || currentUser;
+            const name = user && (user.displayName || (user.email && user.email.split('@')[0]));
+            return (name && name.trim()) || '訪客';
+        }
+
+        function setOnlineError(message, err) {
+            waitingText.textContent = message;
+            if (err) console.error('[刀刃球連線]', err);
+        }
+
+        function watchServerRounds() {
+            if (serverRoundWatchListener) return;
+            let lastWatchedRoundKey = null;
+            serverRoundWatchListener = snap => {
+                const round = snap.val();
+                const status = round && round.status;
+                const roundKey = round && `${round.id}:${status}`;
+                if (roundKey === lastWatchedRoundKey) return;
+                lastWatchedRoundKey = roundKey;
+                if (status === 'cancelled') {
+                    clearServerCountdown();
+                    return;
+                }
+                if (status !== 'countdown' && status !== 'playing' && status !== 'finished') return;
+                if (!round.participants || round.participants.indexOf(myId) < 0) return;
+                if (status === 'countdown') showServerCountdown(round);
+                else {
+                    if (status === 'playing') stopWatchingServerRounds();
+                    clearServerCountdown();
+                    enterServerRound(round);
+                }
+            };
+            db.ref(`${ROOT}/serverRounds/current`).on('value', serverRoundWatchListener, err => setOnlineError('回合大廳同步失敗。', err));
+        }
+
+        function stopWatchingServerRounds() {
+            if (!serverRoundWatchListener) return;
+            db.ref(`${ROOT}/serverRounds/current`).off('value', serverRoundWatchListener);
+            serverRoundWatchListener = null;
+        }
+
+        function stopMatchmaking() {
+            isWaitingForOpponent = false;
+            waitingOverlay.classList.add('hidden');
+            if (queueListener && myId) {
+                db.ref(`${ROOT}/matchmaking/${myId}`).off('value', queueListener);
+                queueListener = null;
+            }
+            if (matchmakingTimeout) { clearTimeout(matchmakingTimeout); matchmakingTimeout = null; }
+            if (myId) db.ref(`${ROOT}/matchmaking/${myId}`).remove().catch(err => console.warn('移除配對資料失敗', err));
+        }
+
+        async function startMatchmaking() {
+            stopOnlineSession();
+            stopMatchmaking();
+            stopServerLobby();
+            isWaitingForOpponent = true;
+            currentMode = 'online';
+            isAuthority = false;
+            lobbyActions.classList.remove('hidden');
+            waitingOverlay.classList.remove('hidden');
+            modeSelect.classList.add('hidden');
+            waitingText.textContent = '正在加入配對佇列...';
+            matchmakingStatus.textContent = '';
+            gameOverMsg.textContent = '';
+            gameOverMsg.classList.remove('show');
+            myId = generateId();
+            const myName = currentDisplayName();
+            playerRole = null;
+            roomId = null;
+            opponentId = null;
+            const ownRef = db.ref(`${ROOT}/matchmaking/${myId}`);
+            try {
+                ownRef.onDisconnect().remove();
+                await ownRef.set({ status: 'waiting', name: myName, createdAt: firebase.database.ServerValue.TIMESTAMP });
+                await db.ref(`${ROOT}/matchmaking`).transaction(pool => {
+                    if (!pool) pool = {};
+                    const now = Date.now();
+                    Object.keys(pool).forEach(id => {
+                        const item = pool[id];
+                        if (!item || (item.status === 'waiting' && now - (item.createdAt || 0) > 90000)) delete pool[id];
+                    });
+                    const waiting = Object.keys(pool).filter(id => pool[id] && pool[id].status === 'waiting').sort((a, b) => (pool[a].createdAt || 0) - (pool[b].createdAt || 0));
+                    while (waiting.length >= 2) {
+                        const hostId = waiting.shift();
+                        const guestId = waiting.shift();
+                        const matchId = generateId();
+                        const hostEntry = pool[hostId];
+                        const guestEntry = pool[guestId];
+                        pool[hostId] = Object.assign({}, hostEntry, { status: 'matched', roomId: matchId, role: 'host', opponentId: guestId, opponentName: guestEntry.name || '訪客' });
+                        pool[guestId] = Object.assign({}, guestEntry, { status: 'matched', roomId: matchId, role: 'guest', opponentId: hostId, opponentName: hostEntry.name || '訪客' });
+                    }
+                    return pool;
+                }, undefined, false);
+                queueListener = snap => {
+                    const entry = snap.val();
+                    if (!isWaitingForOpponent || !entry) return;
+                    if (entry.status === 'matched' && entry.roomId) {
+                        if (matchmakingTimeout) { clearTimeout(matchmakingTimeout); matchmakingTimeout = null; }
+                        db.ref(`${ROOT}/matchmaking/${myId}`).off('value', queueListener);
+                        queueListener = null;
+                        isWaitingForOpponent = false;
+                        roomId = entry.roomId;
+                        playerRole = entry.role;
+                        opponentId = entry.opponentId;
+                        opponentName = entry.opponentName || '訪客';
+                        db.ref(`${ROOT}/matchmaking/${myId}`).remove().catch(err => console.warn('配對完成後清理失敗', err));
+                        connectOnlineRoom();
+                    } else waitingText.textContent = '等待其他玩家加入...';
+                };
+                ownRef.on('value', queueListener, err => setOnlineError('配對資料讀取失敗，請確認 Firebase 權限。', err));
+                matchmakingTimeout = setTimeout(() => {
+                    if (isWaitingForOpponent) {
+                        stopMatchmaking();
+                        matchmakingStatus.textContent = '等待逾時，請再試一次';
+                    }
+                }, 60000);
+            } catch (err) {
+                stopMatchmaking();
+                setOnlineError('無法連線配對。請檢查 Firebase 網址與資料庫讀寫規則。', err);
+            }
+        }
+
+        function packState() {
+            return {
+                version: ++appliedStateVersion,
+                active: gameActive,
+                winner: winner || null,
+                names: { p1: player1.name, p2: player2.name },
+                p1: { x: player1.x, y: player1.y, alive: player1.alive, blockState: player1.blockState, blockTimer: player1.blockTimer, blockFlash: player1.blockFlash },
+                p2: { x: player2.x, y: player2.y, alive: player2.alive, blockState: player2.blockState, blockTimer: player2.blockTimer, blockFlash: player2.blockFlash },
+                ball: {
+                    x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy, target: ball.target,
+                    speed: ball.currentSpeed, homing: ball.homing, lockDelay: ball.lockDelay,
+                    color: ball.color, glow: ball.glow, curveTimer: ball.curveTimer, turnRate: ball.turnRate,
+                    lastAttacker: ball.lastAttacker, prevX: ball.prevX, prevY: ball.prevY
+                },
+                sentAt: Date.now()
+            };
+        }
+
+        function applyState(state) {
+            if (!state || !state.p1 || !state.p2 || !state.ball || state.version <= appliedStateVersion) return;
+            appliedStateVersion = state.version;
+            if (state.names) setPlayerNames(state.names.p1, state.names.p2);
+            [player1, player2].forEach((player, index) => {
+                const data = state[index === 0 ? 'p1' : 'p2'];
+                player.x = Number(data.x); player.y = Number(data.y);
+                player.alive = !!data.alive; player.blockState = data.blockState || 'ready';
+                player.blockTimer = Number(data.blockTimer) || 0; player.blockFlash = Number(data.blockFlash) || 0;
+            });
+            Object.assign(ball, {
+                x: Number(state.ball.x), y: Number(state.ball.y), vx: Number(state.ball.vx), vy: Number(state.ball.vy),
+                target: state.ball.target || null, currentSpeed: Number(state.ball.speed) || ball.baseSpeed,
+                homing: !!state.ball.homing, lockDelay: Number(state.ball.lockDelay) || 0,
+                color: state.ball.color || '#ffffff', glow: state.ball.glow || '#aac9ff',
+                curveTimer: Number(state.ball.curveTimer) || 0, turnRate: Number(state.ball.turnRate) || 0,
+                lastAttacker: state.ball.lastAttacker || null,
+                prevX: Number(state.ball.prevX) || Number(state.ball.x), prevY: Number(state.ball.prevY) || Number(state.ball.y)
+            });
+            gameActive = !!state.active;
+            winner = state.winner || null;
+            if (!gameActive && winner) {
+                gameOverMsg.textContent = (winner === 'p1' ? `🔵 ${player1.name}` : `🔴 ${player2.name}`) + ' 獲勝！';
+                gameOverMsg.classList.add('show');
+            } else if (!gameActive && !winner) {
+                gameOverMsg.textContent = '🤝 平手！';
+                gameOverMsg.classList.add('show');
+            }
+            updateAllUI();
+        }
+
+        function connectOnlineRoom() {
+            const roomRef = db.ref(`${ROOT}/rooms/${roomId}`);
+            const stateRef = roomRef.child('state');
+            if (playerRole === 'host') {
+                isAuthority = true;
+                const hostName = currentDisplayName();
+                const guestName = opponentName || '訪客';
+                setPlayerNames(hostName, guestName);
+                roomRef.set({ id: roomId, status: 'playing', hostId: myId, guestId: opponentId, hostName: hostName, guestName: guestName, createdAt: firebase.database.ServerValue.TIMESTAMP })
+                    .then(() => {
+                        appliedStateVersion = 0;
+                        startGame();
+                        return stateRef.set(packState());
+                    })
+                    .then(() => {
+                        startSync();
+                        startOnlineInputListener(roomRef);
+                    })
+                    .catch(err => setOnlineError('建立遊戲房間失敗，請確認 Firebase 權限。', err));
+            } else {
+                isAuthority = false;
+                waitingText.textContent = '已配對，正在連接房間...';
+                roomListener = snap => {
+                    const status = snap.val();
+                    if (status === 'playing') {
+                        roomRef.once('value').then(room => {
+                            const details = room.val() || {};
+                            if (roomId !== details.id && details.id) return;
+                            setPlayerNames(details.hostName || '訪客', details.guestName || currentDisplayName());
+                            if (!gameActive || currentMode !== 'online') startGame();
+                            currentMode = 'online';
+                            playerRole = 'guest';
+                            startGuestSync(stateRef);
+                            startInputSync(roomRef);
+                        }).catch(err => setOnlineError('讀取房間資料失敗。', err));
+                    } else if (status === 'closed') {
+                        setOnlineError('對手已離開遊戲。');
+                        showLobby();
+                    }
+                };
+                roomRef.child('status').on('value', roomListener, err => setOnlineError('無法讀取遊戲房間，請確認 Firebase 權限。', err));
+            }
+            if (playerRole === 'host') roomRef.child('status').onDisconnect().set('closed').catch(err => console.warn('設定離線狀態失敗', err));
+        }
+
+        function startSync() {
+            if (syncTimer) clearInterval(syncTimer);
+            const stateRef = db.ref(`${ROOT}/rooms/${roomId}/state`);
+            let writing = false;
+            let queuedState = null;
+            const flush = () => {
+                if (writing || !queuedState) return;
+                const state = queuedState;
+                queuedState = null;
+                writing = true;
+                stateRef.set(state).then(() => {
+                    writing = false;
+                    flush();
+                }).catch(err => {
+                    writing = false;
+                    console.error('遊戲狀態同步失敗', err);
+                    flush();
+                });
+            };
+            publishOnlineState = () => {
+                queuedState = packState();
+                flush();
+            };
+            syncTimer = setInterval(() => {
+                if (!roomId || !isAuthority || !gameActive) return;
+                publishOnlineState();
+            }, 50);
+        }
+
+        function startGuestSync(stateRef) {
+            if (stateListener) stateRef.off('value', stateListener);
+            stateListener = snap => applyState(snap.val());
+            stateRef.on('value', stateListener, err => setOnlineError('狀態同步中斷。', err));
+        }
+
+        function startOnlineInputListener(roomRef) {
+            if (inputListener) roomRef.child('inputs/guest').off('value', inputListener);
+            inputListener = snap => {
+                const value = snap.val();
+                if (!value) return;
+                remoteInput = value;
+            };
+            roomRef.child('inputs/guest').on('value', inputListener, err => setOnlineError('玩家操作同步中斷。', err));
+        }
+
+        function onlineInputPayload() {
+            return {
+                up: player2.keys.arrowUp, down: player2.keys.arrowDown,
+                left: player2.keys.arrowLeft, right: player2.keys.arrowRight,
+                block: inputSequence
+            };
+        }
+
+        function startInputSync(roomRef) {
+            if (inputTimer) clearInterval(inputTimer);
+            inputTimer = setInterval(() => {
+                if (!roomId || playerRole !== 'guest') return;
+                roomRef.child('inputs/guest').set(onlineInputPayload()).catch(err => console.error('輸入同步失敗', err));
+            }, 50);
+        }
+
+        function sendBlockInput() {
+            if (currentMode === 'online' && playerRole === 'guest') {
+                inputSequence++;
+                db.ref(`${ROOT}/rooms/${roomId}/inputs/guest`).set(onlineInputPayload()).catch(err => console.error('格擋同步失敗', err));
+            }
+        }
+
+        function stopOnlineSession() {
+            if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+            if (inputTimer) { clearInterval(inputTimer); inputTimer = null; }
+            if (roomId) {
+                const roomRef = db.ref(`${ROOT}/rooms/${roomId}`);
+                if (stateListener) roomRef.child('state').off('value', stateListener);
+                if (inputListener) roomRef.child('inputs/guest').off('value', inputListener);
+                if (roomListener) roomRef.child('status').off('value', roomListener);
+                if (playerRole === 'host') roomRef.child('status').set('closed').catch(err => console.warn('關閉房間失敗', err));
+            }
+            stateListener = null; inputListener = null; roomListener = null;
+            roomId = null; playerRole = null; opponentId = null; isAuthority = true;
+            publishOnlineState = null;
+            remoteInput = { up: false, down: false, left: false, right: false, block: 0 };
+            lastRemoteBlock = 0; appliedStateVersion = 0;
+        }
+
+        function syncOnlineParry() {
+            // Parry results are included in the authoritative state snapshot.
+        }
+
+        let serverRoundRef = null;
+        let serverStateListener = null;
+        let serverInputsListener = null;
+        let serverStatusListener = null;
+        let serverHostListener = null;
+        let serverRoundWatchListener = null;
+        let serverLobbyHeartbeat = null;
+        let serverCountdownTimer = null;
+        let serverCountdownRoundId = null;
+        let serverCountdownStartPending = false;
+        let serverCountdownLastAttemptAt = 0;
+        let serverInputTimer = null;
+        let serverSyncTimer = null;
+        let serverHeartbeatCounter = 0;
+        let serverRoundFinished = false;
+        let serverResultHandled = false;
+        let serverInputs = {};
+        let serverData = null;
+        let serverControl = { up:false, down:false, left:false, right:false, block:0 };
+        let serverBlockSequence = 0;
+        let serverLastBlock = {};
+        let startingRound = false;
+        let serverReturned = false;
+        let serverQueueActive = false;
+        let lastServerRoundId = null;
+
+        function roundStateSeed(ids, names) {
+            names = names || {};
+            const players = {};
+            const spawnRadiusX = Math.min(400, 330 + ids.length * 8);
+            const spawnRadiusY = Math.min(235, 180 + ids.length * 7);
+            ids.forEach((id, index) => {
+                const angle = (Math.PI * 2 * index) / ids.length;
+                players[id] = {
+                    x: W / 2 + Math.cos(angle) * spawnRadiusX,
+                    y: H / 2 + Math.sin(angle) * spawnRadiusY,
+                    alive: true, block: 0, blockSeq: 0, index
+                };
+            });
+            ids.forEach(id => {
+                if (players[id]) players[id].name = names[id] || '訪客';
+            });
+            return { players: players, ball: { x: W/2, y: H/2, target: null, speed: 16 }, version: 1 };
+        }
+
+        function clearServerCountdown() {
+            if (serverCountdownTimer) clearInterval(serverCountdownTimer);
+            serverCountdownTimer = null;
+            serverCountdownRoundId = null;
+        }
+
+        function showServerCountdown(round) {
+            if (!round || round.status !== 'countdown' || !round.countdownEndsAt) return;
+            if (serverCountdownRoundId !== round.id) {
+                clearServerCountdown();
+                serverCountdownRoundId = round.id;
+                serverCountdownLastAttemptAt = 0;
+            }
+            const update = () => {
+                if (serverCountdownRoundId !== round.id) return;
+                const seconds = Math.max(0, Math.ceil((round.countdownEndsAt - Date.now()) / 1000));
+                serverLobbyStatus.textContent = seconds > 0
+                    ? `多人回合 ${seconds} 秒後開始 · ${round.participants.length} 人`
+                    : `多人回合即將開始 · ${round.participants.length} 人`;
+                if (seconds === 0) {
+                    if (!serverCountdownStartPending && Date.now() - serverCountdownLastAttemptAt >= 1000) {
+                        serverCountdownStartPending = true;
+                        serverCountdownLastAttemptAt = Date.now();
+                        beginServerRound(round.id).finally(() => { serverCountdownStartPending = false; });
+                    }
+                }
+            };
+            update();
+            if (!serverCountdownTimer && serverCountdownRoundId === round.id) {
+                serverCountdownTimer = setInterval(update, 250);
+            }
+        }
+
+        function startServerMode() {
+            stopOnlineSession();
+            stopMatchmaking();
+            currentMode = null;
+            gameActive = false;
+            serverData = null;
+            lobbyActions.classList.remove('hidden');
+            waitingOverlay.classList.add('hidden');
+            modeSelect.classList.add('hidden');
+            matchmakingStatus.textContent = '';
+            lobbyActions.classList.remove('hidden');
+            document.getElementById('backToLobby').classList.add('hidden');
+            if (!serverQueueActive) {
+                myId = generateId();
+                lobbyPresenceRef = db.ref(`${ROOT}/serverLobby/${myId}`);
+                lobbyPresenceRef.onDisconnect().remove().catch(err => console.warn('設定大廳離線清理失敗', err));
+                lobbyPresenceRef.set({
+                    joinedAt: firebase.database.ServerValue.TIMESTAMP,
+                    lastSeen: firebase.database.ServerValue.TIMESTAMP,
+                    name: currentDisplayName(),
+                    clientVersion: SERVER_LOBBY_CLIENT_VERSION
+                }).catch(err => setOnlineError('無法加入大廳，請檢查 Firebase 資料庫權限。', err));
+                serverLobbyHeartbeat = setInterval(() => {
+                    if (lobbyPresenceRef) lobbyPresenceRef.update({ lastSeen: firebase.database.ServerValue.TIMESTAMP })
+                        .catch(err => console.error('大廳在線狀態更新失敗', err));
+                }, 10000);
+                serverQueueActive = true;
+                roundLobbyListener = snap => {
+                    const entries = snap.val() || {};
+                    const activeIds = getActiveServerLobbyIds(entries);
+                    if (activeIds.length >= 2 && !startingRound) {
+                        const names = {};
+                        activeIds.forEach(id => { names[id] = entries[id].name || '訪客'; });
+                        createServerRound(activeIds, names);
+                    } else {
+                        serverLobbyStatus.textContent = `大廳在線 ${activeIds.length} 人 · 等待至少 2 人`;
+                        clearServerCountdown();
+                        db.ref(`${ROOT}/serverRounds/current`).transaction(round => {
+                            if (!round || round.status !== 'countdown') return;
+                            round.status = 'cancelled';
+                            round.finishedAt = Date.now();
+                            return round;
+                        }, undefined, false).catch(err => console.error('取消大廳倒數失敗', err));
+                    }
+                };
+                db.ref(`${ROOT}/serverLobby`).on('value', roundLobbyListener, err => setOnlineError('大廳連線中斷。', err));
+                watchServerRounds();
+            }
+            db.ref(`${ROOT}/serverLobby`).once('value').then(snap => {
+                const entries = snap.val() || {};
+                const activeIds = getActiveServerLobbyIds(entries);
+                if (activeIds.length >= 2 && !startingRound) {
+                    const names = {};
+                    activeIds.forEach(id => { names[id] = entries[id].name || '訪客'; });
+                    createServerRound(activeIds, names);
+                }
+            }).catch(err => setOnlineError('讀取大廳玩家失敗。', err));
+        }
+
+        function stopServerLobby() {
+            if (roundLobbyListener) db.ref(`${ROOT}/serverLobby`).off('value', roundLobbyListener);
+            stopWatchingServerRounds();
+            if (serverLobbyHeartbeat) clearInterval(serverLobbyHeartbeat);
+            clearServerCountdown();
+            roundLobbyListener = null;
+            serverRoundWatchListener = null;
+            serverLobbyHeartbeat = null;
+            if (lobbyPresenceRef) lobbyPresenceRef.remove().catch(err => console.warn('離開大廳失敗', err));
+            lobbyPresenceRef = null;
+            serverQueueActive = false;
+        }
+
+        async function beginServerRound(roundId) {
+            const roundRef = db.ref(`${ROOT}/serverRounds/current`);
+            try {
+                const roundSnapshot = await roundRef.once('value');
+                const current = roundSnapshot.val();
+                if (!current || current.id !== roundId || current.status !== 'countdown') return;
+
+                const lobbySnapshot = await db.ref(`${ROOT}/serverLobby`).once('value');
+                const entries = lobbySnapshot.val() || {};
+                const activeIds = getActiveServerLobbyIds(entries);
+                const starterId = activeIds.indexOf(current.hostId) >= 0
+                    ? current.hostId
+                    : current.participants.find(id => activeIds.indexOf(id) >= 0);
+                if (myId !== starterId) return;
+                const allParticipantsPresent = current.participants.every(id => activeIds.indexOf(id) >= 0);
+                if (activeIds.length < 2 || !allParticipantsPresent) {
+                    await roundRef.transaction(round => {
+                        if (!round || round.id !== roundId || round.status !== 'countdown') return;
+                        round.status = 'cancelled';
+                        round.finishedAt = Date.now();
+                        return round;
+                    }, undefined, false);
+                    serverLobbyStatus.textContent = '玩家離開，重新等待大廳人數…';
+                    if (activeIds.length >= 2) {
+                        const names = {};
+                        activeIds.forEach(id => { names[id] = entries[id].name || '訪客'; });
+                        createServerRound(activeIds, names);
+                    }
+                    return;
+                }
+
+                const result = await roundRef.transaction(round => {
+                    if (!round || round.id !== roundId || round.status !== 'countdown' ||
+                        round.countdownEndsAt > Date.now()) return;
+                    round.status = 'playing';
+                    round.hostId = starterId;
+                    round.startedAt = Date.now();
+                    round.heartbeat = Date.now();
+                    round.state = roundStateSeed(round.participants, round.names || {});
+                    delete round.countdownEndsAt;
+                    return round;
+                }, undefined, false);
+                const startedRound = result.snapshot.val();
+                if (startedRound && startedRound.status === 'playing' &&
+                    startedRound.participants.indexOf(myId) >= 0) {
+                    clearServerCountdown();
+                    enterServerRound(startedRound);
+                }
+            } catch (err) {
+                setOnlineError('大廳倒數結束時無法開始回合。', err);
+            }
+        }
+
+        async function createServerRound(participants, names) {
+            if (startingRound || participants[0] !== myId) return;
+            startingRound = true;
+            const roundRef = db.ref(`${ROOT}/serverRounds/current`);
+            try {
+                const currentSnapshot = await roundRef.once('value');
+                const current = currentSnapshot.val();
+                if (current && current.status === 'playing' && Date.now() - (current.heartbeat || current.startedAt || 0) < 20000) {
+                    if (current.participants && current.participants.indexOf(myId) >= 0) enterServerRound(current);
+                    return;
+                }
+                    if (current && current.status === 'countdown' &&
+                        current.participants && current.participants.length === participants.length &&
+                        current.participants.every(id => participants.indexOf(id) >= 0)) {
+                        if (current.participants.indexOf(myId) >= 0) showServerCountdown(current);
+                        return;
+                    }
+                if (current && current.status === 'finished' && Date.now() - (current.finishedAt || 0) < 5000) return;
+                const result = await roundRef.transaction(current => {
+                    if (current && current.status === 'playing' && Date.now() - (current.heartbeat || current.startedAt || 0) < 20000) {
+                        return;
+                    }
+                        if (current && current.status === 'countdown' &&
+                            current.participants && current.participants.length === participants.length &&
+                            current.participants.every(id => participants.indexOf(id) >= 0)) return;
+                    if (current && current.status === 'finished' && Date.now() - (current.finishedAt || 0) < 5000) return;
+                    return {
+                        id: generateId(),
+                            status: 'countdown',
+                        hostId: participants[0],
+                        participants: participants,
+                            names: names || {},
+                            startedAt: Date.now(),
+                            countdownEndsAt: Date.now() + 10000
+                    };
+                }, undefined, false);
+                const round = result.snapshot.val();
+                    if (round && round.status === 'countdown' && round.participants.indexOf(myId) >= 0) showServerCountdown(round);
+            } catch (err) {
+                setOnlineError('建立大廳回合失敗，請檢查 Firebase 權限。', err);
+            } finally {
+                startingRound = false;
+            }
+        }
+
+        function enterServerRound(round) {
+            if (!round.participants || round.participants.indexOf(myId) < 0) return;
+            if (serverRoundRef && roomId === round.id) return;
+            if (serverReturned && lastServerRoundId === round.id) return;
+            serverReturned = false;
+            lastServerRoundId = round.id;
+            serverRoundFinished = false;
+            serverResultHandled = false;
+            clearServerCountdown();
+            serverLobbyStatus.textContent = '多人回合進行中，淘汰後回大廳';
+            currentMode = 'server';
+            roomId = round.id;
+            serverRoundRef = db.ref(`${ROOT}/serverRounds/current`);
+            const activeRoundRef = serverRoundRef;
+            isAuthority = round.hostId === myId;
+            waitingOverlay.classList.add('hidden');
+            gameOverMsg.classList.remove('show');
+            shopOverlay.classList.add('hidden');
+            lobbyActions.classList.remove('hidden');
+            document.getElementById('backToLobby').classList.remove('hidden');
+            ['lobbyLocal','lobbyOnline','lobbyServer','lobbyAI'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            gameActive = true;
+            document.querySelector('.game-container').classList.remove('local-mode');
+            document.querySelector('.info-panel').classList.add('hidden');
+            document.querySelector('.controls').classList.add('hidden');
+            serverData = round.state || roundStateSeed(round.participants);
+            const ownRoundPlayer = serverData.players[myId];
+            const otherRoundPlayer = serverData.players[round.participants.find(id => id !== myId)];
+            setPlayerNames(ownRoundPlayer && ownRoundPlayer.name || currentDisplayName(),
+                otherRoundPlayer && otherRoundPlayer.name || '大廳玩家');
+            serverInputs = {};
+            serverLastBlock = {};
+            serverControl = { up:false, down:false, left:false, right:false, block:0 };
+            serverBlockSequence = 0;
+            serverInputTimer = setInterval(() => {
+                if (currentMode !== 'server' || !serverRoundRef) return;
+                serverRoundRef.child(`inputs/${myId}`).set(serverControl).catch(err => console.error('大廳回合操作同步失敗', err));
+            }, 50);
+            serverStateListener = snap => {
+                const state = snap.val();
+                if (state) serverData = state;
+                if (serverData && serverData.players && serverData.players[myId] && !serverData.players[myId].alive) {
+                    gameOverMsg.textContent = '你已淘汰，等待本回合結束';
+                    gameOverMsg.classList.add('show');
+                }
+            };
+            activeRoundRef.child('state').on('value', serverStateListener, err => setOnlineError('大廳回合同步中斷。', err));
+            serverInputsListener = snap => { serverInputs = snap.val() || {}; };
+            activeRoundRef.child('inputs').on('value', serverInputsListener, err => setOnlineError('大廳操作同步中斷。', err));
+            serverStatusListener = snap => {
+                const status = snap.val();
+                if (status === 'finished') {
+                    if (serverResultHandled) return;
+                    serverResultHandled = true;
+                    serverRoundFinished = true;
+                    if (serverSyncTimer) { clearInterval(serverSyncTimer); serverSyncTimer = null; }
+                    const winnerIdSnap = activeRoundRef.child('winner').once('value');
+                    winnerIdSnap.then(w => {
+                        if (w.val() === myId) awardCoins(20);
+                        setTimeout(() => {
+                            if (serverRoundRef !== activeRoundRef) return;
+                            leaveServerRound(true);
+                            db.ref(`${ROOT}/serverLobby`).once('value').then(lobbySnap => {
+                                const entries = lobbySnap.val() || {};
+                                const activeIds = getActiveServerLobbyIds(entries);
+                                if (activeIds.length >= 2) {
+                                    const names = {};
+                                    activeIds.forEach(id => { names[id] = entries[id].name || '訪客'; });
+                                    createServerRound(activeIds, names);
+                                }
+                            }).catch(err => console.error('讀取下一回合玩家失敗', err));
+                        }, 5500);
+                    }).catch(err => console.error('讀取回合結果失敗', err));
+                }
+            };
+            activeRoundRef.child('status').on('value', serverStatusListener, err => setOnlineError('回合狀態同步中斷。', err));
+            serverHostListener = snap => {
+                const hostId = snap.val();
+                if (hostId === myId && !serverSyncTimer) {
+                    isAuthority = true;
+                    serverSyncTimer = setInterval(updateServerRound, 50);
+                } else if (hostId !== myId && serverSyncTimer) {
+                    clearInterval(serverSyncTimer);
+                    serverSyncTimer = null;
+                    isAuthority = false;
+                }
+            };
+            activeRoundRef.child('hostId').on('value', serverHostListener, err => console.error('伺服器主持人同步失敗', err));
+            if (isAuthority) {
+                if (serverSyncTimer) clearInterval(serverSyncTimer);
+                serverSyncTimer = setInterval(updateServerRound, 50);
+            }
+        }
+
+        function updateServerRound() {
+            if (!isAuthority || serverRoundFinished || !serverRoundRef || !serverData || !serverData.players) return;
+            serverHeartbeatCounter++;
+            if (serverHeartbeatCounter >= 20) {
+                serverHeartbeatCounter = 0;
+                serverRoundRef.child('heartbeat').set(firebase.database.ServerValue.TIMESTAMP)
+                    .catch(err => console.error('大廳主持人心跳同步失敗', err));
+            }
+            const next = JSON.parse(JSON.stringify(serverData));
+            const ids = Object.keys(next.players);
+            ids.forEach(id => {
+                const player = next.players[id];
+                if (!player.alive) return;
+                const input = serverInputs[id] || {};
+                if (input.leave) { player.alive = false; return; }
+                const speed = 220 / 20;
+                if (input.up) player.y -= speed;
+                if (input.down) player.y += speed;
+                if (input.left) player.x -= speed;
+                if (input.right) player.x += speed;
+                player.x = clamp(player.x, 25, W - 25);
+                player.y = clamp(player.y, 25, H - 25);
+                if (input.block > (serverLastBlock[id] || 0)) {
+                    serverLastBlock[id] = input.block;
+                    player.block = 0.45;
+                }
+                player.block = Math.max(0, (player.block || 0) - 1/20);
+            });
+            const living = ids.filter(id => next.players[id].alive);
+            const orb = next.ball;
+            let roundWinner = null;
+            let roundEnded = false;
+            if (living.length > 1) {
+                if (!orb.target || !next.players[orb.target] || !next.players[orb.target].alive) {
+                    orb.target = living[Math.floor(Math.random() * living.length)];
+                }
+                const target = next.players[orb.target];
+                const dx = target.x - orb.x, dy = target.y - orb.y;
+                const dist = Math.hypot(dx, dy) || 1;
+                orb.x += dx / dist * orb.speed / 20;
+                orb.y += dy / dist * orb.speed / 20;
+                if (dist < 34) {
+                    if (target.block > 0) {
+                        const others = living.filter(id => id !== orb.target);
+                        orb.target = others[Math.floor(Math.random() * others.length)];
+                        orb.speed = Math.min(420, orb.speed + 22);
+                    } else {
+                        target.alive = false;
+                        const others = living.filter(id => id !== orb.target);
+                        orb.target = others.length ? others[Math.floor(Math.random() * others.length)] : null;
+                        orb.x = W / 2; orb.y = H / 2; orb.speed = 180;
+                    }
+                }
+            } else if (living.length === 1) {
+                roundWinner = living[0];
+                roundEnded = true;
+            } else {
+                roundEnded = true;
+            }
+            if (roundEnded) {
+                serverRoundFinished = true;
+                if (serverSyncTimer) { clearInterval(serverSyncTimer); serverSyncTimer = null; }
+            }
+            next.version = (next.version || 0) + 1;
+            serverData = next;
+            const activeRoundRef = serverRoundRef;
+            activeRoundRef.child('state').set(next).then(() => {
+                if (roundEnded) activeRoundRef.update({ status: 'finished', winner: roundWinner, finishedAt: Date.now() })
+                    .catch(err => console.error('結束回合同步失敗', err));
+            }).catch(err => console.error('大廳回合狀態同步失敗', err));
+        }
+
+        function drawServerArena() {
+            if (!serverData || !serverData.players) return;
+            ctx.fillStyle = '#0d1220'; ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = '#1e2940'; ctx.lineWidth = 1;
+            for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+            for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+            const orb = serverData.ball;
+            if (orb) {
+                ctx.save(); ctx.shadowColor = '#ff4b78'; ctx.shadowBlur = 24;
+                ctx.fillStyle = '#ff6b85'; ctx.beginPath(); ctx.arc(orb.x, orb.y, 16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            }
+            const palette = ['#5fc1ff','#ff7b7b','#ffd966','#74e6a1','#c18aff','#ff9b55','#73eee0','#ff82cb'];
+            Object.keys(serverData.players).forEach(id => {
+                const p = serverData.players[id], color = palette[(p.index || 0) % palette.length];
+                if (!p.alive) return;
+                ctx.save(); ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = p.block > 0 ? 26 : 14;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, Math.PI * 2); ctx.fill();
+                if (p.block > 0) { ctx.beginPath(); ctx.arc(p.x, p.y, 30, 0, Math.PI * 2); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }
+                if (serverData.ball && serverData.ball.target === id) drawTargetBorder(p.x, p.y, 20);
+                ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(p.name || '訪客', p.x, p.y - 28);
+                ctx.restore();
+            });
+            const aliveCount = Object.keys(serverData.players).filter(id => serverData.players[id].alive).length;
+            ctx.fillStyle = '#e6eeff'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText(`大廳大亂鬥 · 剩餘 ${aliveCount} 人`, 22, 38);
+        }
+
+        function leaveServerRound(returnToLobby) {
+            if (serverReturned) return;
+            serverReturned = true;
+            const roundRef = serverRoundRef;
+            if (returnToLobby && roundRef && serverData && serverData.players &&
+                serverData.players[myId] && serverData.players[myId].alive) {
+                serverControl.leave = true;
+                roundRef.child(`inputs/${myId}`).set(serverControl)
+                    .catch(err => console.error('離開多人回合同步失敗', err));
+            }
+            if (isAuthority && roundRef && serverData && serverData.players) {
+                const successor = Object.keys(serverData.players).find(id => id !== myId && serverData.players[id].alive);
+                if (successor) {
+                    roundRef.child('hostId').transaction(hostId => hostId === myId ? successor : hostId)
+                        .catch(err => console.error('轉移回合主持人失敗', err));
+                }
+            }
+            if (serverInputTimer) clearInterval(serverInputTimer);
+            if (serverSyncTimer) clearInterval(serverSyncTimer);
+            serverInputTimer = serverSyncTimer = null;
+            if (serverRoundRef) {
+                if (serverStateListener) serverRoundRef.child('state').off('value', serverStateListener);
+                if (serverInputsListener) serverRoundRef.child('inputs').off('value', serverInputsListener);
+                if (serverStatusListener) serverRoundRef.child('status').off('value', serverStatusListener);
+                if (serverHostListener) serverRoundRef.child('hostId').off('value', serverHostListener);
+            }
+            serverStateListener = serverInputsListener = serverStatusListener = serverHostListener = null;
+            gameActive = false;
+            currentMode = null;
+            serverRoundRef = null;
+            serverData = null;
+            serverControl = { up:false, down:false, left:false, right:false, block:0 };
+            roomId = null;
+            if (returnToLobby && serverQueueActive) watchServerRounds();
+            if (returnToLobby) showLobby();
+            else {
+                gameOverMsg.textContent = '你已淘汰，返回大廳';
+                gameOverMsg.classList.add('show');
+                setTimeout(() => { gameOverMsg.classList.remove('show'); showLobby(); }, 1200);
+            }
+        }
+
+        function savePathForUser(uid) {
+            return `${SAVE_PATH}/${uid}/games/${GAME_SAVE_ID}`;
+        }
+
+        function renderAccount() {
+            coinBalance.textContent = String(playerSave.coins || 0);
+            accountStatus.textContent = currentUser
+                ? `已登入：${currentUser.displayName || currentUser.email || '玩家'} · 金幣已雲端保存`
+                : '未登入：仍可配對；登入後可保存金幣與特效';
+            document.getElementById('shopLoginHint').textContent = currentUser
+                ? '購買與裝備會保存到你的登入帳號。'
+                : '商店購買需要登入；未登入仍可配對遊玩。';
+            document.getElementById('loginLink').classList.toggle('hidden', !!currentUser);
+            document.querySelectorAll('.shop-item button').forEach(button => {
+                const owned = (playerSave.ownedEffects || []).includes(button.dataset.effect);
+                button.textContent = owned ? '已擁有 · 裝備' : `購買 ${button.dataset.price} 金幣`;
+                button.disabled = !currentUser;
+            });
+        }
+
+        async function saveAccount() {
+            if (!currentUser) return;
+            await db.ref(savePathForUser(currentUser.uid)).set({
+                data: playerSave,
+                updated_at: firebase.database.ServerValue.TIMESTAMP
+            });
+        }
+
+        async function loadAccount(user) {
+            if (!user) {
+                playerSave = { coins: 0, ownedEffects: [], equipped: {} };
+                renderAccount();
+                return;
+            }
+            try {
+                const snapshot = await db.ref(savePathForUser(user.uid)).once('value');
+                const data = snapshot.val() && snapshot.val().data;
+                playerSave = Object.assign({ coins: 0, ownedEffects: [], equipped: {} }, data || {});
+                renderAccount();
+            } catch (err) {
+                accountStatus.textContent = '雲端存檔讀取失敗，請檢查資料庫權限。';
+                console.error('讀取玩家存檔失敗', err);
+            }
+        }
+
+        async function awardCoins(amount) {
+            if (!currentUser) return;
+            const ref = db.ref(savePathForUser(currentUser.uid));
+            try {
+                const result = await ref.transaction(current => {
+                    current = current || {};
+                    const data = Object.assign({ coins: 0, ownedEffects: [], equipped: {} }, current.data || {});
+                    data.coins += amount;
+                    current.data = data;
+                    current.updated_at = firebase.database.ServerValue.TIMESTAMP;
+                    return current;
+                });
+                if (result.committed) {
+                    playerSave = Object.assign({ ownedEffects: [], equipped: {} }, result.snapshot.val().data);
+                    renderAccount();
+                }
+            } catch (err) {
+                shopMessage.textContent = '金幣保存失敗，請確認登入狀態與資料庫權限。';
+                console.error('保存金幣失敗', err);
+            }
+        }
+
+        async function purchaseEffect(effect, price) {
+            if (!currentUser) {
+                shopMessage.textContent = '請先登入才能購買及保存特效。';
+                return;
+            }
+            const ref = db.ref(savePathForUser(currentUser.uid));
+            try {
+                const result = await ref.transaction(current => {
+                    current = current || {};
+                    const data = Object.assign({ coins: 0, ownedEffects: [], equipped: {} }, current.data || {});
+                    if (data.ownedEffects.includes(effect)) {
+                        data.equipped[effect.startsWith('kill-') ? 'kill' : 'attack'] = effect;
+                    } else {
+                        if (data.coins < price) return;
+                        data.coins -= price;
+                        data.ownedEffects.push(effect);
+                        data.equipped[effect.startsWith('kill-') ? 'kill' : 'attack'] = effect;
+                    }
+                    current.data = data;
+                    current.updated_at = firebase.database.ServerValue.TIMESTAMP;
+                    return current;
+                });
+                if (!result.committed) {
+                    shopMessage.textContent = '金幣不足。';
+                    return;
+                }
+                playerSave = Object.assign({ ownedEffects: [], equipped: {} }, result.snapshot.val().data);
+                renderAccount();
+                shopMessage.textContent = '特效已裝備並保存。';
+            } catch (err) {
+                shopMessage.textContent = '購買失敗，請確認 Firebase 登入與資料庫權限。';
+                console.error('購買特效失敗', err);
+            }
+        }
+
+        // ====== 大廳、觸控與商店 ======
+        document.getElementById('lobbyLocal').addEventListener('click', () => {
+            stopOnlineSession();
+            stopServerLobby();
+            currentMode = 'local';
+            startGame();
+        });
+        document.getElementById('lobbyOnline').addEventListener('click', startMatchmaking);
+        document.getElementById('lobbyServer').addEventListener('click', startServerMode);
+        document.getElementById('lobbyAI').addEventListener('click', () => {
+            stopOnlineSession();
+            stopServerLobby();
+            currentMode = 'ai';
+            aiDifficulty = 'normal';
+            startGame();
+        });
+        document.getElementById('modeLocal').addEventListener('click', () => {
+            stopServerLobby();
+            currentMode = 'local';
+            startGame();
+        });
+        document.getElementById('modeOnline').addEventListener('click', startMatchmaking);
+        document.getElementById('modeServer').addEventListener('click', startServerMode);
+        document.getElementById('modeAI').addEventListener('click', () => {
+            stopServerLobby();
+            currentMode = 'ai';
+            aiDifficulty = 'normal';
+            startGame();
+        });
+
+        document.getElementById('backToLobby').addEventListener('click', () => {
+            if (currentMode === 'server') leaveServerRound(true);
+            else showLobby();
+        });
+        document.getElementById('resetButton').addEventListener('click', () => {
+            if (currentMode === 'server') leaveServerRound(true);
+            else showLobby();
+        });
+        cancelMatchmakingBtn.addEventListener('click', () => {
+            stopMatchmaking();
+            if (serverQueueActive) stopServerLobby();
+            showLobby();
+            matchmakingStatus.textContent = '';
+        });
+        document.getElementById('openShop').addEventListener('click', () => {
+            shopMessage.textContent = '';
+            shopOverlay.classList.remove('hidden');
+            renderAccount();
+        });
+        document.getElementById('closeShop').addEventListener('click', () => shopOverlay.classList.add('hidden'));
+        document.querySelectorAll('.shop-item button').forEach(button => {
+            button.addEventListener('click', () => purchaseEffect(button.dataset.effect, Number(button.dataset.price)));
+        });
+
+        const joystick = document.getElementById('joystick');
+        const joystickKnob = document.getElementById('joystickKnob');
+        function setMovementInput(dx, dy, owner) {
+            const deadZone = 0.22;
+            const input = {
+                up: dy < -deadZone, down: dy > deadZone,
+                left: dx < -deadZone, right: dx > deadZone
+            };
+            if (!gameActive || currentMode === null) {
+                lobbyKeys.up = input.up; lobbyKeys.down = input.down;
+                lobbyKeys.left = input.left; lobbyKeys.right = input.right;
+            } else if (currentMode === 'online' && playerRole === 'guest') {
+                player2.keys.arrowUp = input.up; player2.keys.arrowDown = input.down;
+                player2.keys.arrowLeft = input.left; player2.keys.arrowRight = input.right;
+            } else if (currentMode === 'online' && playerRole === 'host') {
+                player1.keys.w = input.up; player1.keys.s = input.down;
+                player1.keys.a = input.left; player1.keys.d = input.right;
+            } else if (currentMode === 'server') {
+                serverControl.up = input.up; serverControl.down = input.down;
+                serverControl.left = input.left; serverControl.right = input.right;
+            } else if (currentMode === 'local' && owner === 'p2') {
+                player2.keys.arrowUp = input.up; player2.keys.arrowDown = input.down;
+                player2.keys.arrowLeft = input.left; player2.keys.arrowRight = input.right;
+            } else {
+                player1.keys.w = input.up; player1.keys.s = input.down;
+                player1.keys.a = input.left; player1.keys.d = input.right;
+            }
+        }
+        function bindJoystick(element, knob, owner) {
+            let pointerId = null;
+            function move(event) {
+                const rect = element.getBoundingClientRect();
+                const radius = rect.width / 2;
+                const dx = (event.clientX - (rect.left + radius)) / radius;
+                const dy = (event.clientY - (rect.top + radius)) / radius;
+                const length = Math.hypot(dx, dy) || 1;
+                const limitedX = dx / Math.max(1, length);
+                const limitedY = dy / Math.max(1, length);
+                knob.style.transform = `translate(${limitedX * radius * .55}px, ${limitedY * radius * .55}px)`;
+                setMovementInput(limitedX, limitedY, owner);
+            }
+            element.addEventListener('pointerdown', event => {
+                pointerId = event.pointerId;
+                element.setPointerCapture(event.pointerId);
+                move(event);
+            });
+            element.addEventListener('pointermove', event => {
+                if (pointerId === event.pointerId) move(event);
+            });
+            const release = event => {
+                if (pointerId !== event.pointerId) return;
+                pointerId = null;
+                knob.style.transform = '';
+                setMovementInput(0, 0, owner);
+            };
+            element.addEventListener('pointerup', release);
+            element.addEventListener('pointercancel', release);
+        }
+        bindJoystick(joystick, joystickKnob, 'p1');
+        bindJoystick(document.getElementById('joystick2'), document.getElementById('joystickKnob2'), 'p2');
+        document.getElementById('touchBlock').addEventListener('pointerdown', event => {
+            event.preventDefault();
+            triggerTouchBlock('p1');
+        });
+        document.getElementById('touchBlock2').addEventListener('pointerdown', event => {
+            event.preventDefault();
+            triggerTouchBlock('p2');
+        });
+        canvas.addEventListener('pointerdown', event => {
+            if (!gameActive || shopOverlay && !shopOverlay.classList.contains('hidden')) return;
+            const rect = canvas.getBoundingClientRect();
+            const localOwner = event.clientX < rect.left + rect.width / 2 ? 'p1' : 'p2';
+            triggerTouchBlock(currentMode === 'local' ? localOwner : 'p1');
+        });
+        function triggerTouchBlock(owner) {
+            if (currentMode === 'server') {
+                serverBlockSequence++;
+                serverControl.block = serverBlockSequence;
+            } else if (currentMode === 'online' && playerRole === 'guest') sendBlockInput();
+            else if (currentMode === 'online' && playerRole === 'host') startBlock(player1, 'p1');
+            else if (currentMode === 'local' && owner === 'p2') startBlock(player2, 'p2');
+            else if (currentMode === 'local' || currentMode === 'ai') startBlock(player1, 'p1');
+        }
+
+        auth.onAuthStateChanged(user => {
+            currentUser = user;
+            loadAccount(user);
+            if (lobbyPresenceRef) lobbyPresenceRef.update({ name: currentDisplayName() })
+                .catch(err => console.error('更新大廳顯示名稱失敗', err));
+        });
+        renderAccount();
+
+        resetGame();
+        currentMode = null;
+        gameActive = false;
+        lobbyActions.classList.remove('hidden');
+        modeSelect.classList.add('hidden');
+        requestAnimationFrame(gameLoop);
+        startServerMode();
+
+        window.addEventListener('beforeunload', () => {
+            stopMatchmaking();
+            stopServerLobby();
+            stopOnlineSession();
+            if (serverInputTimer) clearInterval(serverInputTimer);
+            if (serverSyncTimer) clearInterval(serverSyncTimer);
+        });
+    })();
+</script>
+</body>
+</html>
