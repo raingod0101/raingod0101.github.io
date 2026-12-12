@@ -581,6 +581,7 @@
         let appliedStateVersion = 0;
         let remoteInput = { up: false, down: false, left: false, right: false, block: 0 };
         let lastRemoteBlock = 0;
+        let onlineRenderTarget = null;
         let activeEffectParticles = [];
 
         const firebaseConfig = {
@@ -1150,6 +1151,15 @@
                 x: lobbyPosition.x, y: lobbyPosition.y, r: 22,
                 color: '#87f0b0', glow: '#39d98a', name: currentDisplayName()
             }, true);
+            if (!gameActive && currentMode === null && serverQueueActive) {
+                Object.keys(serverLobbyPlayers).forEach(id => {
+                    const player = serverLobbyPlayers[id];
+                    drawPlayer({
+                        x: player.x, y: player.y, r: 22,
+                        color: '#5fc1ff', glow: '#2f8fff', name: player.name
+                    }, true);
+                });
+            }
             ctx.restore();
             if (hitstopTimer > 0) { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
         }
@@ -1214,8 +1224,8 @@
             if (!lastTime) lastTime = timestamp;
             let dt = Math.min(0.05, (timestamp - lastTime) / 1000);
             lastTime = timestamp;
-            if (gameActive && currentMode === 'server') updateServerRound(dt);
-            else if (gameActive && (currentMode !== 'online' || isAuthority)) updatePhysics(dt);
+            if (gameActive && currentMode === 'online' && playerRole === 'guest') updateOnlineRender(dt);
+            else if (gameActive && currentMode !== 'server' && (currentMode !== 'online' || isAuthority)) updatePhysics(dt);
             else if (currentMode === null) updateLobby(dt);
             if (shakeIntensity > 0) {
                 shakeIntensity *= 0.88;
@@ -1223,6 +1233,18 @@
             }
             draw();
             requestAnimationFrame(gameLoop);
+        }
+
+        function updateOnlineRender(dt) {
+            if (!onlineRenderTarget) return;
+            const amount = Math.min(1, dt * 20);
+            [player1, player2].forEach((player, index) => {
+                const target = onlineRenderTarget[index === 0 ? 'p1' : 'p2'];
+                player.x += (target.x - player.x) * amount;
+                player.y += (target.y - player.y) * amount;
+            });
+            ball.x += (onlineRenderTarget.ball.x - ball.x) * amount;
+            ball.y += (onlineRenderTarget.ball.y - ball.y) * amount;
         }
 
         function updateLobby(dt) {
@@ -1332,6 +1354,7 @@
         let roomListener = null;
         let syncTimer = null;
         let publishOnlineState = null;
+        let publishOnlineInput = null;
         let inputTimer = null;
         let inputSequence = 0;
         let roundLobbyListener = null;
@@ -1345,6 +1368,35 @@
                 entries[id].clientVersion === SERVER_LOBBY_CLIENT_VERSION &&
                 Date.now() - (entries[id].lastSeen || entries[id].joinedAt || 0) < 120000
             ).sort();
+        }
+
+        function syncServerLobbyPlayers(entries) {
+            const activeIds = getActiveServerLobbyIds(entries);
+            activeIds.forEach(id => {
+                if (id === myId || serverLobbyPlayerListeners[id]) return;
+                const ref = db.ref(`${ROOT}/serverLobby/${id}`);
+                const listener = snap => {
+                    const player = snap.val();
+                    if (!player || !Number.isFinite(Number(player.x)) || !Number.isFinite(Number(player.y))) {
+                        delete serverLobbyPlayers[id];
+                        return;
+                    }
+                    serverLobbyPlayers[id] = {
+                        x: Number(player.x),
+                        y: Number(player.y),
+                        name: player.name || '訪客'
+                    };
+                };
+                serverLobbyPlayerListeners[id] = { ref: ref, listener: listener };
+                ref.on('value', listener, err => console.error('讀取大廳玩家位置失敗', err));
+            });
+            Object.keys(serverLobbyPlayerListeners).forEach(id => {
+                if (activeIds.indexOf(id) >= 0) return;
+                const subscription = serverLobbyPlayerListeners[id];
+                subscription.ref.off('value', subscription.listener);
+                delete serverLobbyPlayerListeners[id];
+                delete serverLobbyPlayers[id];
+            });
         }
 
         function generateId() {
@@ -1496,15 +1548,20 @@
         function applyState(state) {
             if (!state || !state.p1 || !state.p2 || !state.ball || state.version <= appliedStateVersion) return;
             appliedStateVersion = state.version;
+            const interpolateRemote = currentMode === 'online' && playerRole === 'guest';
             if (state.names) setPlayerNames(state.names.p1, state.names.p2);
             [player1, player2].forEach((player, index) => {
                 const data = state[index === 0 ? 'p1' : 'p2'];
-                player.x = Number(data.x); player.y = Number(data.y);
+                if (!interpolateRemote) {
+                    player.x = Number(data.x);
+                    player.y = Number(data.y);
+                }
                 player.alive = !!data.alive; player.blockState = data.blockState || 'ready';
                 player.blockTimer = Number(data.blockTimer) || 0; player.blockFlash = Number(data.blockFlash) || 0;
             });
+            const ballX = Number(state.ball.x), ballY = Number(state.ball.y);
             Object.assign(ball, {
-                x: Number(state.ball.x), y: Number(state.ball.y), vx: Number(state.ball.vx), vy: Number(state.ball.vy),
+                vx: Number(state.ball.vx), vy: Number(state.ball.vy),
                 target: state.ball.target || null, currentSpeed: Number(state.ball.speed) || ball.baseSpeed,
                 homing: !!state.ball.homing, lockDelay: Number(state.ball.lockDelay) || 0,
                 color: state.ball.color || '#ffffff', glow: state.ball.glow || '#aac9ff',
@@ -1512,6 +1569,16 @@
                 lastAttacker: state.ball.lastAttacker || null,
                 prevX: Number(state.ball.prevX) || Number(state.ball.x), prevY: Number(state.ball.prevY) || Number(state.ball.y)
             });
+            if (interpolateRemote) {
+                onlineRenderTarget = {
+                    p1: { x: Number(state.p1.x), y: Number(state.p1.y) },
+                    p2: { x: Number(state.p2.x), y: Number(state.p2.y) },
+                    ball: { x: ballX, y: ballY }
+                };
+            } else {
+                ball.x = ballX;
+                ball.y = ballY;
+            }
             gameActive = !!state.active;
             winner = state.winner || null;
             if (!gameActive && winner) {
@@ -1624,16 +1691,43 @@
 
         function startInputSync(roomRef) {
             if (inputTimer) clearInterval(inputTimer);
+            const inputRoomId = roomId;
+            let writing = false;
+            let queuedInput = null;
+            let lastQueuedInput = null;
+            const flush = () => {
+                if (writing || !queuedInput || roomId !== inputRoomId || playerRole !== 'guest') return;
+                const input = queuedInput;
+                queuedInput = null;
+                writing = true;
+                roomRef.child('inputs/guest').set(input).then(() => {
+                    writing = false;
+                    flush();
+                }).catch(err => {
+                    writing = false;
+                    lastQueuedInput = null;
+                    console.error('輸入同步失敗', err);
+                    flush();
+                });
+            };
+            publishOnlineInput = () => {
+                const nextInput = onlineInputPayload();
+                const signature = JSON.stringify(nextInput);
+                if (signature === lastQueuedInput) return;
+                lastQueuedInput = signature;
+                queuedInput = nextInput;
+                flush();
+            };
             inputTimer = setInterval(() => {
                 if (!roomId || playerRole !== 'guest') return;
-                roomRef.child('inputs/guest').set(onlineInputPayload()).catch(err => console.error('輸入同步失敗', err));
+                publishOnlineInput();
             }, 50);
         }
 
         function sendBlockInput() {
             if (currentMode === 'online' && playerRole === 'guest') {
                 inputSequence++;
-                db.ref(`${ROOT}/rooms/${roomId}/inputs/guest`).set(onlineInputPayload()).catch(err => console.error('格擋同步失敗', err));
+                if (publishOnlineInput) publishOnlineInput();
             }
         }
 
@@ -1650,6 +1744,8 @@
             stateListener = null; inputListener = null; roomListener = null;
             roomId = null; playerRole = null; opponentId = null; isAuthority = true;
             publishOnlineState = null;
+            publishOnlineInput = null;
+            onlineRenderTarget = null;
             remoteInput = { up: false, down: false, left: false, right: false, block: 0 };
             lastRemoteBlock = 0; appliedStateVersion = 0;
         }
@@ -1665,6 +1761,10 @@
         let serverHostListener = null;
         let serverRoundWatchListener = null;
         let serverLobbyHeartbeat = null;
+        let serverLobbyPositionTimer = null;
+        let serverLobbyPlayerListeners = {};
+        let serverLobbyPlayers = {};
+        let publishServerState = null;
         let serverCountdownTimer = null;
         let serverCountdownRoundId = null;
         let serverCountdownStartPending = false;
@@ -1750,14 +1850,35 @@
             document.getElementById('backToLobby').classList.add('hidden');
             if (!serverQueueActive) {
                 myId = generateId();
+                lobbyPosition = {
+                    x: 80 + Math.random() * (W - 160),
+                    y: 80 + Math.random() * (H - 160)
+                };
                 lobbyPresenceRef = db.ref(`${ROOT}/serverLobby/${myId}`);
                 lobbyPresenceRef.onDisconnect().remove().catch(err => console.warn('設定大廳離線清理失敗', err));
                 lobbyPresenceRef.set({
                     joinedAt: firebase.database.ServerValue.TIMESTAMP,
                     lastSeen: firebase.database.ServerValue.TIMESTAMP,
                     name: currentDisplayName(),
+                    x: lobbyPosition.x,
+                    y: lobbyPosition.y,
                     clientVersion: SERVER_LOBBY_CLIENT_VERSION
                 }).catch(err => setOnlineError('無法加入大廳，請檢查 Firebase 資料庫權限。', err));
+                let lastPublishedX = lobbyPosition.x;
+                let lastPublishedY = lobbyPosition.y;
+                serverLobbyPositionTimer = setInterval(() => {
+                    if (!lobbyPresenceRef || currentMode !== null ||
+                        (Math.abs(lobbyPosition.x - lastPublishedX) < 1 &&
+                         Math.abs(lobbyPosition.y - lastPublishedY) < 1)) return;
+                    lastPublishedX = lobbyPosition.x;
+                    lastPublishedY = lobbyPosition.y;
+                    lobbyPresenceRef.update({ x: lastPublishedX, y: lastPublishedY })
+                        .catch(err => {
+                            lastPublishedX = NaN;
+                            lastPublishedY = NaN;
+                            console.error('大廳位置同步失敗', err);
+                        });
+                }, 100);
                 serverLobbyHeartbeat = setInterval(() => {
                     if (lobbyPresenceRef) lobbyPresenceRef.update({ lastSeen: firebase.database.ServerValue.TIMESTAMP })
                         .catch(err => console.error('大廳在線狀態更新失敗', err));
@@ -1765,6 +1886,7 @@
                 serverQueueActive = true;
                 roundLobbyListener = snap => {
                     const entries = snap.val() || {};
+                    syncServerLobbyPlayers(entries);
                     const activeIds = getActiveServerLobbyIds(entries);
                     if (activeIds.length >= 2 && !startingRound) {
                         const names = {};
@@ -1799,10 +1921,18 @@
             if (roundLobbyListener) db.ref(`${ROOT}/serverLobby`).off('value', roundLobbyListener);
             stopWatchingServerRounds();
             if (serverLobbyHeartbeat) clearInterval(serverLobbyHeartbeat);
+            if (serverLobbyPositionTimer) clearInterval(serverLobbyPositionTimer);
             clearServerCountdown();
             roundLobbyListener = null;
             serverRoundWatchListener = null;
             serverLobbyHeartbeat = null;
+            serverLobbyPositionTimer = null;
+            Object.keys(serverLobbyPlayerListeners).forEach(id => {
+                const subscription = serverLobbyPlayerListeners[id];
+                subscription.ref.off('value', subscription.listener);
+            });
+            serverLobbyPlayerListeners = {};
+            serverLobbyPlayers = {};
             if (lobbyPresenceRef) lobbyPresenceRef.remove().catch(err => console.warn('離開大廳失敗', err));
             lobbyPresenceRef = null;
             serverQueueActive = false;
@@ -1920,6 +2050,27 @@
             roomId = round.id;
             serverRoundRef = db.ref(`${ROOT}/serverRounds/current`);
             const activeRoundRef = serverRoundRef;
+            let writingServerState = false;
+            let queuedServerUpdate = null;
+            const flushServerState = () => {
+                if (writingServerState || !queuedServerUpdate) return;
+                const update = queuedServerUpdate;
+                queuedServerUpdate = null;
+                writingServerState = true;
+                activeRoundRef.child('state').set(update.state)
+                    .then(() => update.roundEnded
+                        ? activeRoundRef.update({ status: 'finished', winner: update.winner, finishedAt: Date.now() })
+                        : null)
+                    .catch(err => console.error('大廳回合狀態同步失敗', err))
+                    .then(() => {
+                        writingServerState = false;
+                        flushServerState();
+                    });
+            };
+            publishServerState = (state, roundEnded, winnerId) => {
+                queuedServerUpdate = { state: state, roundEnded: roundEnded, winner: winnerId };
+                flushServerState();
+            };
             isAuthority = round.hostId === myId;
             waitingOverlay.classList.add('hidden');
             gameOverMsg.classList.remove('show');
@@ -1940,13 +2091,36 @@
             serverLastBlock = {};
             serverControl = { up:false, down:false, left:false, right:false, block:0 };
             serverBlockSequence = 0;
+            const serverInputRef = activeRoundRef.child(`inputs/${myId}`);
+            let writingServerInput = false;
+            let queuedServerInput = null;
+            let lastServerInput = null;
+            const flushServerInput = () => {
+                if (writingServerInput || !queuedServerInput || serverRoundRef !== activeRoundRef) return;
+                const input = queuedServerInput;
+                queuedServerInput = null;
+                writingServerInput = true;
+                serverInputRef.set(input).then(() => {
+                    writingServerInput = false;
+                    flushServerInput();
+                }).catch(err => {
+                    writingServerInput = false;
+                    lastServerInput = null;
+                    console.error('大廳回合操作同步失敗', err);
+                    flushServerInput();
+                });
+            };
             serverInputTimer = setInterval(() => {
                 if (currentMode !== 'server' || !serverRoundRef) return;
-                serverRoundRef.child(`inputs/${myId}`).set(serverControl).catch(err => console.error('大廳回合操作同步失敗', err));
+                const signature = JSON.stringify(serverControl);
+                if (signature === lastServerInput) return;
+                lastServerInput = signature;
+                queuedServerInput = Object.assign({}, serverControl);
+                flushServerInput();
             }, 50);
             serverStateListener = snap => {
                 const state = snap.val();
-                if (state) serverData = state;
+                if (state && (!serverData || state.version >= serverData.version)) serverData = state;
                 if (serverData && serverData.players && serverData.players[myId] && !serverData.players[myId].alive) {
                     gameOverMsg.textContent = '你已淘汰，等待本回合結束';
                     gameOverMsg.classList.add('show');
@@ -2065,11 +2239,7 @@
             }
             next.version = (next.version || 0) + 1;
             serverData = next;
-            const activeRoundRef = serverRoundRef;
-            activeRoundRef.child('state').set(next).then(() => {
-                if (roundEnded) activeRoundRef.update({ status: 'finished', winner: roundWinner, finishedAt: Date.now() })
-                    .catch(err => console.error('結束回合同步失敗', err));
-            }).catch(err => console.error('大廳回合狀態同步失敗', err));
+            if (publishServerState) publishServerState(next, roundEnded, roundWinner);
         }
 
         function drawServerArena() {
@@ -2130,6 +2300,7 @@
             gameActive = false;
             currentMode = null;
             serverRoundRef = null;
+            publishServerState = null;
             serverData = null;
             serverControl = { up:false, down:false, left:false, right:false, block:0 };
             roomId = null;
