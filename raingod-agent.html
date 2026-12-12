@@ -169,7 +169,7 @@
             <div>提示：baseX=左側距離, yOffset=距離底部, radius=搖桿半徑</div>
         </div>
         <div id="section-talents" class="lobby-section" style="display:none;">
-            <h3>天賦</h3>
+            <h3>天賦（上限會隨已解鎖關卡提高）</h3>
             <div id="upgrade-list" class="glass-panel"></div>
         </div>
         <div id="section-stages" class="lobby-section" style="display:none;">
@@ -469,6 +469,11 @@ const SaveSystem = {
     _authUnsubscribe: null,
 
     /** 精簡壓縮（約 100 bytes 級） */
+    getTalentMaxLevel(id) {
+        const stage = Math.max(1, Math.min(MAX_STAGES, Number(this.currentData.unlockedStage) || 1));
+        if (id === 'ATK' || id === 'HP') return 10 + (id === 'HP' ? stage - 1 : Math.floor((stage - 1) / 2));
+        return 5 + Math.floor((stage - 1) / 5);
+    },
     pack() {
         const d = this.currentData;
         const t = d.talents || {};
@@ -484,8 +489,8 @@ const SaveSystem = {
             g: Math.max(0, Math.min(99999999, (d.resources && d.resources.gold) | 0)),
             a: Math.max(0, t.ATK | 0),
             h: Math.max(0, t.HP | 0),
-            s: Math.max(0, Math.min(10, t.SPD | 0)),
-            e: Math.max(0, Math.min(10, t.REC | 0)),
+            s: Math.max(0, t.SPD | 0),
+            e: Math.max(0, t.REC | 0),
             c: skinIdx,
             k: unlockBits,
             f: fragmentCount,
@@ -517,8 +522,8 @@ const SaveSystem = {
         d.talents = {
             ATK: Math.max(0, pack.a | 0),
             HP: Math.max(0, pack.h | 0),
-            SPD: Math.max(0, Math.min(10, pack.s | 0)),
-            REC: Math.max(0, Math.min(10, pack.e | 0))
+            SPD: Math.max(0, pack.s | 0),
+            REC: Math.max(0, pack.e | 0)
         };
         d.skin = SKIN_KEYS[pack.c | 0] || 'default';
         const bits = pack.k | 0;
@@ -2027,12 +2032,12 @@ class Player {
     }
     applyTalents() {
         const t = SaveSystem.currentData.talents;
-        this.equipAtk = Math.min(t.ATK || 0, 20) * 2;
-        this.maxHp += (t.HP || 0) * 22;
+        this.equipAtk = Math.min(t.ATK || 0, SaveSystem.getTalentMaxLevel('ATK')) * 2;
+        this.maxHp += Math.min(t.HP || 0, SaveSystem.getTalentMaxLevel('HP')) * 22;
         this.hp = this.maxHp;
-        const speedLevel = Math.min(t.SPD || 0, 10);
+        const speedLevel = Math.min(t.SPD || 0, SaveSystem.getTalentMaxLevel('SPD'));
         this.speed += speedLevel * 0.4;
-        const recLevel = Math.min(t.REC || 0, 10);
+        const recLevel = Math.min(t.REC || 0, SaveSystem.getTalentMaxLevel('REC'));
         this.regenPerSec = recLevel * 1.2;
     }
     update(dt, projectiles, enemies) {
@@ -3195,20 +3200,21 @@ window.GameEngine = {
         const list = document.getElementById('upgrade-list');
         list.innerHTML = '';
         [
-            { id:'ATK', name:'攻擊', cost:100, max:20, gain:'+2 武器傷害／級' },
+            { id:'ATK', name:'攻擊', cost:100, gain:'+2 武器傷害／級' },
             { id:'HP', name:'血量', cost:100, gain:'+22 最大生命／級' },
-            { id:'SPD', name:'速度', cost:150, max:10, gain:'+0.4 移動速度／級' },
-            { id:'REC', name:'恢復', cost:120, max:10, gain:'+1.2 生命／秒／級' }
+            { id:'SPD', name:'速度', cost:150, gain:'+0.4 移動速度／級' },
+            { id:'REC', name:'恢復', cost:120, gain:'+1.2 生命／秒／級' }
         ].forEach(t => {
             const lv = SaveSystem.currentData.talents[t.id] || 0;
             const cost = t.cost + lv * 50;
-            const maxLevel = t.max || Infinity;
+            const maxLevel = SaveSystem.getTalentMaxLevel(t.id);
             const isMaxed = lv >= maxLevel;
             const card = document.createElement('div');
             card.className = 'talent-row glass-panel';
-            const totalGain = t.id === 'ATK' ? Math.min(lv, 20) * 2 : t.id === 'HP' ? lv * 22 : t.id === 'SPD' ? Math.min(lv, 10) * 0.4 : Math.min(lv, 10) * 1.2;
+            const effectiveLevel = Math.min(lv, maxLevel);
+            const totalGain = t.id === 'ATK' ? effectiveLevel * 2 : t.id === 'HP' ? effectiveLevel * 22 : t.id === 'SPD' ? effectiveLevel * 0.4 : effectiveLevel * 1.2;
             const currentEffect = t.id === 'SPD' ? '目前 +' + totalGain.toFixed(1) : t.id === 'REC' ? '目前 +' + totalGain.toFixed(1) + ' 生命／秒' : '目前 +' + totalGain + (t.id === 'HP' ? ' 最大生命' : ' 傷害');
-            const label = t.name + ' Lv.' + lv + (isMaxed ? '（已達上限）' : '') +
+            const label = t.name + ' Lv.' + lv + '/' + maxLevel + (isMaxed ? '（已達上限）' : '') +
                 '<br><small style="color:#b8c9d2">' + t.gain + '；' + currentEffect + '</small>';
             const btnLabel = isMaxed ? '已滿級' : cost + '💰';
             const btnDisabled = isMaxed || SaveSystem.currentData.resources.gold < cost;
@@ -4198,10 +4204,10 @@ window.GameEngine = {
     },
     buyTalent(id, cost) {
         const d = SaveSystem.currentData;
-        const caps = { ATK: 20, SPD: 10, REC: 10 };
         const currentLv = d.talents[id] || 0;
-        if (caps[id] && currentLv >= caps[id]) {
-            this.showAlert('此屬性已達最大等級');
+        const maxLevel = SaveSystem.getTalentMaxLevel(id);
+        if (currentLv >= maxLevel) {
+            this.showAlert('此屬性已達目前關卡上限；通關後可繼續提升');
             return;
         }
         if (d.resources.gold >= cost) {
