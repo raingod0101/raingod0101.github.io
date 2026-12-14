@@ -4,12 +4,12 @@
   const FESTIVALS = [
     { id: 'newyear', name: '新年', icon: '🏮', start: 101, end: 209, multiplier: 2, mode: 'lantern', item: '燈籠', itemIcon: '🏮', color: '#ffb52e', description: '在地圖上點擊收集隨機出現的祈福燈籠。' },
     { id: 'valentine', name: '情人節', icon: '💝', start: 210, end: 228, multiplier: 3, mode: 'memory', item: '愛心', itemIcon: '💝', color: '#ff78ad', description: '翻牌找出兩組相同愛心，完成配對即可得代幣。' },
-    { id: 'sakura', name: '櫻花季', icon: '🌸', start: 301, end: 430, multiplier: 2, mode: 'walk', item: '花瓣', itemIcon: '🌸', color: '#ff9fc9', description: '走到地圖上飄落的花瓣旁，自動收集代幣。' },
-    { id: 'dragonboat', name: '端午節', icon: '🐉', start: 601, end: 623, multiplier: 3, mode: 'paddle', item: '龍舟', itemIcon: '🚣', color: '#49d5b1', description: '限時連按划槳，完成龍舟競速即可獲得代幣。' },
+    { id: 'sakura', name: '櫻花季', icon: '🌸', start: 301, end: 530, multiplier: 2, mode: 'walk', item: '花瓣', itemIcon: '🌸', color: '#ff9fc9', description: '走到地圖上飄落的花瓣旁，自動收集代幣。' },
+    { id: 'dragonboat', name: '端午節', icon: '🐉', start: 601, end: 630, multiplier: 3, mode: 'paddle', item: '龍舟', itemIcon: '🚣', color: '#49d5b1', description: '限時連按划槳，完成龍舟競速即可獲得代幣。' },
     { id: 'midautumn', name: '中秋節', icon: '🌕', start: 901, end: 1005, multiplier: 4, mode: 'boss', item: '月兔首領', itemIcon: '🐇', color: '#ffd45c', description: '裝備棒子攻擊地圖上的月兔首領，擊敗後獲得代幣。' },
     { id: 'halloween', name: '萬聖節', icon: '🎃', start: 1006, end: 1109, multiplier: 2, mode: 'click', item: '糖果', itemIcon: '🍬', color: '#ff8a20', description: '在地圖上點擊南瓜糖果，收集萬聖節代幣。' },
     { id: 'shopping', name: '購物節（雙11）', icon: '🛍️', start: 1110, end: 1212, multiplier: 5, mode: 'price', item: '特價挑戰', itemIcon: '🏷️', color: '#6ed9e8', description: '比較三件商品價格，選出最便宜的商品；連對三題有獎勵。' },
-    { id: 'christmas', name: '聖誕節', icon: '🎄', start: 1218, end: 1231, multiplier: 4, mode: 'gift', item: '禮物盒', itemIcon: '🎁', color: '#76df82', description: '裝備棒子敲打地圖隨機出現的禮物盒，打開可得代幣。' },
+    { id: 'christmas', name: '聖誕節', icon: '🎄', start: 1213, end: 1231, multiplier: 4, mode: 'gift', item: '禮物盒', itemIcon: '🎁', color: '#76df82', description: '裝備棒子敲打地圖隨機出現的禮物盒，打開可得代幣。' },
     { id: 'backtoschool', name: '開學季', icon: '🎒', start: 901, end: 910, multiplier: 3, mode: 'quiz', item: '算術挑戰', itemIcon: '📚', color: '#75a9ff', description: '完成三題限時心算，答對即可獲得代幣。' },
     { id: 'summer', name: '夏日／暑假', icon: '🏖️', start: 701, end: 830, multiplier: 2, mode: 'click', item: '海灘球', itemIcon: '🏖️', color: '#ffbd53', description: '在地圖上點擊海灘球，收集夏日代幣。' }
   ];
