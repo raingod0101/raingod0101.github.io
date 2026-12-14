@@ -82,12 +82,10 @@
       saveGame(true);
     }
     function randomPoint() {
-      const player = S.player;
-      const biome = WORLD.biomes[Math.max(0, Math.min(WORLD.biomes.length - 1, G.getBiomeIndex(player.y)))];
-      const halfHeight = Math.max(130, G.getH() / (2 * S.zoom) - 70);
+      const biome = WORLD.biomes[Math.floor(Math.random() * WORLD.biomes.length)];
       return {
-        x: Math.max(35, Math.min(G.WORLD_W - 35, player.x + rnd(-220, 220))),
-        y: Math.max(biome.yMin, Math.min(biome.yMax, player.y + rnd(-halfHeight, halfHeight)))
+        x: rnd(35, G.WORLD_W - 35),
+        y: rnd(biome.yMin, biome.yMax)
       };
     }
     function spawnObject() {
