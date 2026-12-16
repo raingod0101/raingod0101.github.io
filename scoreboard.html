@@ -108,6 +108,12 @@
             grid-template-columns: repeat(5, 1fr);
             gap: 10px;
         }
+        .grid.rank-grid {
+            grid-template-columns: repeat(2, 1fr);
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+        }
         .item { text-align: center; }
         .item label {
             display: block;
@@ -267,6 +273,7 @@
 
         @media (max-width: 520px) {
             .grid { grid-template-columns: repeat(3, 1fr); }
+            .grid.rank-grid { grid-template-columns: repeat(2, 1fr); }
             .main-tab { font-size: 11.5px; padding: 10px 4px; }
         }
     </style>
@@ -295,6 +302,16 @@
 
             <div class="card" id="input-card">
                 <div class="grid" id="score-inputs"></div>
+                <div class="grid rank-grid" id="rank-inputs">
+                    <div class="item">
+                        <label>校排 <span class="w">(自填)</span></label>
+                        <input type="number" id="rank-school" min="1" inputmode="numeric" placeholder="－">
+                    </div>
+                    <div class="item">
+                        <label>班排 <span class="w">(自填)</span></label>
+                        <input type="number" id="rank-class" min="1" inputmode="numeric" placeholder="－">
+                    </div>
+                </div>
             </div>
 
             <div class="results" id="results">
@@ -345,6 +362,16 @@
                 </div>
 
                 <div class="grid" id="admin-score-inputs"></div>
+                <div class="grid rank-grid" id="admin-rank-inputs">
+                    <div class="item">
+                        <label>校排 <span class="w">(自填)</span></label>
+                        <input type="number" id="admin-rank-school" min="1" inputmode="numeric" placeholder="－">
+                    </div>
+                    <div class="item">
+                        <label>班排 <span class="w">(自填)</span></label>
+                        <input type="number" id="admin-rank-class" min="1" inputmode="numeric" placeholder="－">
+                    </div>
+                </div>
 
                 <div class="hint" id="admin-edit-preview" style="margin-top:12px;"></div>
                 <div class="hint" id="admin-edit-uid" style="font-size:11px; margin-top:4px;"></div>
@@ -362,8 +389,6 @@
         'use strict';
 
         // ═════════════════ 常數 ═════════════════
-        // 註：key 沿用 'biology' 只是為了不破壞已存的資料，
-        //     顯示名稱已統一改為「自然」。
         const SUBJECTS = [
             { key: 'chinese', name: '國文', weight: 5 },
             { key: 'math',    name: '數學', weight: 4 },
@@ -441,7 +466,6 @@
             }));
         }
 
-        // ★ 只有五科全填才回傳 weighted / plain，否則都是 null
         function computeWeighted(scores) {
             let sumWeight = 0, sumWeighted = 0, sumScore = 0, filled = 0;
             SUBJECTS.forEach(sub => {
@@ -591,6 +615,12 @@
                     }
                 });
             });
+
+            // 校排 / 班排 輸入事件
+            const schoolInput = document.getElementById('rank-school');
+            const classInput = document.getElementById('rank-class');
+            if (schoolInput) schoolInput.addEventListener('input', onScoreInput);
+            if (classInput) classInput.addEventListener('input', onScoreInput);
         }
 
         // ═════════════════ 使用者輸入與儲存 ═════════════════
@@ -618,6 +648,27 @@
             return { scores, filled };
         }
 
+        function collectSelfRanks() {
+            const result = {};
+            const schoolEl = document.getElementById('rank-school');
+            const classEl = document.getElementById('rank-class');
+            if (schoolEl) {
+                const raw = schoolEl.value.trim();
+                if (raw !== '') {
+                    const v = parseInt(raw, 10);
+                    if (!isNaN(v) && v >= 1) result.schoolRank = v;
+                }
+            }
+            if (classEl) {
+                const raw = classEl.value.trim();
+                if (raw !== '') {
+                    const v = parseInt(raw, 10);
+                    if (!isNaN(v) && v >= 1) result.classRank = v;
+                }
+            }
+            return result;
+        }
+
         function updateComputed() {
             const { scores, filled } = collectScores();
             const calc = computeWeighted(scores);
@@ -640,18 +691,18 @@
             if (!isCurrentExamUnlocked()) return;
 
             const { scores, filled } = collectScores();
+            const selfRanks = collectSelfRanks();
             const examId = currentExamId();
             const calc = computeWeighted(scores);
 
-            // 只有五科全填才寫入 weighted / plain
-            const data = { ...scores };
+            const data = { ...scores, ...selfRanks };
             if (calc.complete) {
                 data.weighted = calc.weighted;
                 data.plain = calc.plain;
             }
 
             try {
-                if (filled > 0) {
+                if (filled > 0 || Object.keys(selfRanks).length > 0) {
                     localStorage.setItem(`raingod_exam_scores_${examId}`, JSON.stringify(data));
                 } else {
                     localStorage.removeItem(`raingod_exam_scores_${examId}`);
@@ -665,7 +716,7 @@
             const username = user.email ? user.email.split('@')[0] : uid;
 
             try {
-                if (filled > 0) {
+                if (filled > 0 || Object.keys(selfRanks).length > 0) {
                     const cloudData = {
                         ...data,
                         username,
@@ -718,6 +769,11 @@
                 const el = document.getElementById(`score-${sub.key}`);
                 if (el) el.value = '';
             });
+            const schoolEl = document.getElementById('rank-school');
+            const classEl = document.getElementById('rank-class');
+            if (schoolEl) schoolEl.value = '';
+            if (classEl) classEl.value = '';
+
             document.getElementById('weighted').textContent = '–';
             document.getElementById('plain').textContent = '–';
             hintEl.textContent = '';
@@ -755,6 +811,12 @@
                         if (el) el.value = v;
                     }
                 });
+                if (typeof data.schoolRank === 'number' && !isNaN(data.schoolRank) && schoolEl) {
+                    schoolEl.value = data.schoolRank;
+                }
+                if (typeof data.classRank === 'number' && !isNaN(data.classRank) && classEl) {
+                    classEl.value = data.classRank;
+                }
             }
             updateComputed();
         }
@@ -817,7 +879,7 @@
             let html = '<div class="records-table-wrap"><table class="records-table"><thead><tr>';
             html += '<th>年級</th><th>學期</th><th>考試</th>';
             SUBJECTS.forEach(sub => { html += `<th>${sub.name}</th>`; });
-            html += '<th>加權</th><th>平均</th>';
+            html += '<th>加權</th><th>平均</th><th>校排</th><th>班排</th>';
             html += '</tr></thead><tbody>';
 
             rows.forEach(row => {
@@ -831,6 +893,8 @@
                 });
                 html += `<td>${typeof row.r.weighted === 'number' ? row.r.weighted.toFixed(2) : '–'}</td>`;
                 html += `<td>${typeof row.r.plain    === 'number' ? row.r.plain.toFixed(2)    : '–'}</td>`;
+                html += `<td>${typeof row.r.schoolRank === 'number' && !isNaN(row.r.schoolRank) ? row.r.schoolRank : '–'}</td>`;
+                html += `<td>${typeof row.r.classRank  === 'number' && !isNaN(row.r.classRank)  ? row.r.classRank  : '–'}</td>`;
                 html += '</tr>';
             });
 
@@ -952,7 +1016,7 @@
             let html = '<div class="records-table-wrap"><table class="records-table"><thead><tr>';
             html += '<th>學生</th>';
             SUBJECTS.forEach(sub => { html += `<th>${sub.name}</th>`; });
-            html += '<th>加權</th><th>平均</th>';
+            html += '<th>加權</th><th>平均</th><th>校排</th><th>班排</th>';
             html += '</tr></thead><tbody>';
 
             arr.forEach(({ uid, r }) => {
@@ -964,6 +1028,8 @@
                 });
                 html += `<td>${typeof r.weighted === 'number' ? r.weighted.toFixed(2) : '–'}</td>`;
                 html += `<td>${typeof r.plain    === 'number' ? r.plain.toFixed(2)    : '–'}</td>`;
+                html += `<td>${typeof r.schoolRank === 'number' && !isNaN(r.schoolRank) ? r.schoolRank : '–'}</td>`;
+                html += `<td>${typeof r.classRank  === 'number' && !isNaN(r.classRank)  ? r.classRank  : '–'}</td>`;
                 html += '</tr>';
             });
 
@@ -1001,6 +1067,18 @@
 
                 item.querySelector('input').addEventListener('input', updateAdminPreview);
             });
+
+            // 校排 / 班排
+            const schoolInput = document.getElementById('admin-rank-school');
+            const classInput = document.getElementById('admin-rank-class');
+            if (schoolInput) {
+                schoolInput.value = typeof r.schoolRank === 'number' && !isNaN(r.schoolRank) ? r.schoolRank : '';
+                schoolInput.oninput = updateAdminPreview;
+            }
+            if (classInput) {
+                classInput.value = typeof r.classRank === 'number' && !isNaN(r.classRank) ? r.classRank : '';
+                classInput.oninput = updateAdminPreview;
+            }
 
             card.style.display = '';
             updateAdminPreview();
@@ -1055,8 +1133,28 @@
                 filled++;
             });
 
-            if (filled === 0) {
-                if (confirm('目前沒有任何分數，是否刪除此學生的記錄？')) {
+            const selfRanks = {};
+            const schoolEl = document.getElementById('admin-rank-school');
+            const classEl = document.getElementById('admin-rank-class');
+            if (schoolEl) {
+                const raw = schoolEl.value.trim();
+                if (raw !== '') {
+                    const v = parseInt(raw, 10);
+                    if (!isNaN(v) && v >= 1) selfRanks.schoolRank = v;
+                }
+            }
+            if (classEl) {
+                const raw = classEl.value.trim();
+                if (raw !== '') {
+                    const v = parseInt(raw, 10);
+                    if (!isNaN(v) && v >= 1) selfRanks.classRank = v;
+                }
+            }
+
+            const hasAnyData = filled > 0 || Object.keys(selfRanks).length > 0;
+
+            if (!hasAnyData) {
+                if (confirm('目前沒有任何分數或排名，是否刪除此學生的記錄？')) {
                     await deleteAdminRecord();
                 }
                 return;
@@ -1068,6 +1166,7 @@
 
             const cloudData = {
                 ...scores,
+                ...selfRanks,
                 username,
                 updated_at: firebase.database.ServerValue.TIMESTAMP,
             };
