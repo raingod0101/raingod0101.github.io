@@ -1,1 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101a30">
+<title>雨神亂鬥 | Rain God Brawl</title>
+<style>
+:root{color-scheme:dark;--ink:#13243a;--blue:#6ee7f7;--gold:#ffda65;--panel:rgba(13,25,43,.9)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#101a30;color:#f5fbff;font-family:system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{position:relative;width:100%;height:100%;min-height:320px;background:radial-gradient(ellipse at 50% 40%,#203f5b,#101a30 75%);overflow:hidden}
+#arena{position:absolute;inset:0;width:100%;height:100%;display:block}
+.screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:clamp(12px,3vw,34px);background:linear-gradient(115deg,rgba(8,19,32,.82),rgba(8,19,32,.3) 50%,rgba(8,19,32,.7));overflow:auto}
+.screen.show{display:flex}
+.lobby{width:min(1120px,100%);display:grid;grid-template-columns:minmax(210px,270px) 1fr minmax(230px,290px);gap:18px;align-items:stretch}
+.glass{background:var(--panel);border:1px solid rgba(160,226,255,.2);border-radius:20px;box-shadow:0 20px 70px #02071188, inset 0 1px #ffffff12;backdrop-filter:blur(14px)}
+.hero-panel{padding:22px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:.72rem;letter-spacing:.18em;color:#8ab9d1;text-transform:uppercase}
+h1{font-size:clamp(2rem,4vw,3.8rem);line-height:1;margin:7px 0;color:#f4fbff;text-shadow:0 3px 0 #25415a,0 0 25px #60d9ef55}
+h1 span{display:block;color:var(--gold);font-size:.42em;letter-spacing:.25em;margin-top:12px}
+.hero-art{flex:1;min-height:190px;display:grid;place-items:center;position:relative}
+.hero-art:before{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,#8af4ff33,transparent 70%);animation:pulse 2s infinite}
+.hero-emoji{position:relative;font-size:clamp(92px,13vw,150px);filter:drop-shadow(0 14px 12px #020813);animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-9px) rotate(2deg)}}@keyframes pulse{50%{transform:scale(1.13);opacity:.65}}
+.hero-name{font-size:1.55rem;font-weight:900}.hero-role{color:#8eddec;font-size:.86rem}
+.skill{font-size:.82rem;line-height:1.5;color:#cad9e5;padding:10px 12px;background:#ffffff09;border-radius:11px}
+.skill b{color:#ffe28a}
+.middle-panel{padding:22px;display:flex;flex-direction:column;min-width:0}
+.panel-title{margin:0 0 13px;font-size:1.05rem}
+#hero-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.hero-card{border:1px solid #b6e8fa22;border-radius:14px;background:#ffffff08;padding:10px 5px;text-align:center;transition:.18s;min-width:0}
+.hero-card:hover,.hero-card.selected{transform:translateY(-2px);border-color:#6ee7f7;box-shadow:0 0 18px #3dd5f133;background:#75e8ff15}
+.hero-card .emoji{font-size:clamp(25px,4vw,38px)}.hero-card b{display:block;font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.map-note{margin-top:auto;padding-top:16px;color:#a8becd;font-size:.78rem;line-height:1.6}
+.right-panel{padding:22px;display:flex;flex-direction:column;gap:13px}
+.profile-row{display:flex;align-items:center;gap:10px}.avatar{font-size:32px}.profile-row input{width:100%;min-width:0;background:#ffffff0c;border:1px solid #ffffff24;border-radius:10px;padding:10px;color:#fff}
+.stat{display:flex;justify-content:space-between;color:#bbcad5;font-size:.84rem;padding:8px 0;border-bottom:1px solid #ffffff12}.stat b{color:#fff}
+.primary{border:0;border-radius:14px;padding:14px 18px;color:#172131;font-weight:950;font-size:1.03rem;background:linear-gradient(135deg,#ffe880,#ffb733);box-shadow:0 7px 0 #a7661d,0 12px 26px #ffbd3d33;transition:.15s}
+.primary:hover{transform:translateY(-2px);filter:brightness(1.08)}.primary:active{transform:translateY(3px);box-shadow:0 3px 0 #a7661d}
+.hint{font-size:.72rem;color:#91a9ba;line-height:1.55}
+#queue-screen,#result-screen{z-index:5}
+.modal{width:min(470px,100%);padding:26px;text-align:center}
+.modal h2{margin:4px 0 10px;font-size:1.55rem}.modal p{color:#c1d0da;font-size:.9rem;line-height:1.6}
+.queue-count{font-size:1.5rem;font-weight:900;color:#a9f5ff;margin:18px 0}
+.queue-list{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:14px 0 20px}
+.queue-player{font-size:.76rem;border:1px solid #ffffff20;background:#ffffff0b;border-radius:20px;padding:6px 10px}
+.ready{width:100%;border:0;border-radius:12px;background:linear-gradient(135deg,#8af0a2,#39c879);color:#08241b;font-weight:900;padding:13px}
+.secondary{border:1px solid #ffffff22;background:#ffffff0b;border-radius:11px;padding:10px 15px}
+#hud{position:absolute;inset:0;display:none;pointer-events:none;z-index:2}
+#hud.active{display:block}
+.hud-top{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.hud-box{background:#0b1726d9;border:1px solid #d5f7ff27;border-radius:12px;padding:9px 12px;box-shadow:0 6px 20px #0005;font-size:.8rem}
+.hud-box strong{color:#fff}.hud-player{min-width:170px}
+.bar{height:8px;width:160px;background:#ffffff20;border-radius:6px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#35dc8a,#a8ff98);transition:width .15s}
+#storm-timer{color:#f2bdff;font-weight:800}
+#aim-label{position:absolute;left:50%;top:16%;transform:translateX(-50%);color:#b6edff;font-size:.75rem;text-shadow:0 2px 6px #000}
+#controls{position:absolute;inset:0;pointer-events:none}
+#stick-zone{display:none;position:absolute;left:18px;bottom:25px;width:150px;height:150px;pointer-events:auto;touch-action:none}
+#stick-base,#stick-knob{position:absolute;border-radius:50%;display:none}
+#stick-base{width:106px;height:106px;left:22px;top:22px;background:#c8f2ff22;border:2px solid #c8f2ff70}
+#stick-knob{width:48px;height:48px;left:51px;top:51px;background:#b9f4ff99;border:2px solid #e8ffff}
+.mobile-actions{display:flex;position:absolute;right:clamp(18px,4vw,48px);bottom:clamp(22px,5vh,42px);gap:14px;align-items:flex-end;pointer-events:auto}
+.action{position:relative;width:76px;height:76px;border-radius:50%;border:2px solid #cbf8ff99;background:#137baecc;font-size:.76rem;font-weight:900;box-shadow:0 5px 15px #0007;touch-action:none;user-select:none}
+.action:active{transform:scale(.96)}
+.action.super{width:72px;height:72px;background:#b27a19df;border-color:#ffe8a0;overflow:visible}
+.energy-ring{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);overflow:visible;transform:rotate(-90deg);pointer-events:none}
+.energy-ring circle{fill:none;stroke:#ffe77a;stroke-width:4;stroke-linecap:round;stroke-dasharray:201.06;stroke-dashoffset:201.06;filter:drop-shadow(0 0 4px #ffcf46);transition:stroke-dashoffset .12s linear}
+.action.super.ready{box-shadow:0 0 20px #ffd74b}
+.action-label{position:relative;z-index:1;pointer-events:none}
+#queue-error{min-height:1.2em;margin:8px 0;color:#ff9e9e;font-size:.78rem}
+#net-status{color:#a7ebff;font-size:.72rem}
+#game-message{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);font-weight:1000;font-size:clamp(1.5rem,5vw,3.5rem);color:#fff;white-space:nowrap;text-shadow:0 4px #10263a,0 0 24px #70e9ff;display:none}
+#result-screen{z-index:6}
+.result-rank{font-size:4rem;font-weight:1000;color:var(--gold);line-height:1.1}
+.result-stats{display:flex;justify-content:center;gap:28px;margin:18px 0}
+.result-stats b{display:block;font-size:1.4rem}
+.result-actions{display:flex;gap:10px;justify-content:center;margin-top:20px}
+.result-actions button{min-width:135px}
+.storm-label{color:#f1a7ff}
+@media(max-width:800px){.lobby{grid-template-columns:1fr 1.15fr;max-width:680px;gap:10px}.hero-panel{grid-column:1/-1;display:grid;grid-template-columns:1fr 130px;align-items:center;padding:14px 18px}.hero-panel .hero-art{grid-column:2;grid-row:1/5;min-height:110px}.hero-emoji{font-size:100px}.hero-panel .skill{grid-column:1}.middle-panel,.right-panel{padding:15px}.right-panel{gap:9px}#hero-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:540px){.screen{padding:9px}.lobby{display:flex;flex-direction:column;gap:8px;max-width:430px}.hero-panel{display:grid;grid-template-columns:1fr 95px;padding:12px 14px;gap:6px}.hero-panel h1{font-size:1.8rem}.hero-panel .hero-art{grid-column:2;grid-row:1/4;min-height:86px}.hero-emoji{font-size:80px}.hero-panel .skill{font-size:.72rem;padding:7px}.middle-panel{padding:12px}.middle-panel .panel-title{margin-bottom:8px}#hero-list{gap:5px}.hero-card{padding:6px 3px;border-radius:10px}.hero-card .emoji{font-size:27px}.hero-card b{font-size:.65rem}.map-note{padding-top:8px;font-size:.69rem}.right-panel{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:10px 13px}.right-panel .profile-row{grid-column:1/-1}.right-panel .primary{grid-column:1/-1;padding:11px}.right-panel .hint{grid-column:1/-1}.hud-top{top:max(7px,env(safe-area-inset-top));left:7px;right:7px}.hud-box{padding:7px 9px;font-size:.7rem}.hud-player{min-width:135px}.bar{width:130px}.desktop-tip{display:none}#stick-zone{display:block}.mobile-actions{right:12px;bottom:max(22px,env(safe-area-inset-bottom));gap:10px}.action{width:70px;height:70px}.action.super{width:66px;height:66px}.modal{padding:21px 16px}.queue-count{font-size:1.2rem}}
+@media(min-width:541px){.desktop-tip{display:block}}
+</style>
+</head>
+<body>
 
+<link rel="stylesheet" href="menu.css">
+<div id="nav_bar"></div>
+<script src="menu.js"></script>
+<main id="app">
+  <canvas id="arena" aria-label="雨神亂鬥戰鬥場景"></canvas>
+  <section id="lobby-screen" class="screen show">
+    <div class="lobby">
+      <section class="hero-panel glass">
+        <div class="eyebrow">Survive the storm</div>
+        <h1>雨神亂鬥<span>RAIN GOD BRAWL</span></h1>
+        <div class="hero-art"><div id="showcase" class="hero-emoji">☀️</div></div>
+        <div><div id="chosen-name" class="hero-name">晴天娃娃．小嵐</div><div id="chosen-role" class="hero-role">均衡射手 / 新手友好</div></div>
+        <div class="skill"><b>普通攻擊</b>　<span id="chosen-attack">水滴連射</span><br><b>超級技能</b>　<span id="chosen-super">大晴天烈陽波</span></div>
+      </section>
+      <section class="middle-panel glass">
+        <h2 class="panel-title">選擇你的雨神候補生</h2>
+        <div id="hero-list"></div>
+        <div class="map-note">🌧️ 浮空雨境・遺跡競技場<br>打破雨箱收集甘露寶石，在酸雨風暴收縮前活到最後！</div>
+      </section>
+      <section class="right-panel glass">
+        <div class="profile-row"><span class="avatar">🌦️</span><input id="player-name" maxlength="14" value="雨境旅人" aria-label="玩家暱稱"></div>
+        <div class="stat"><span>對戰模式</span><b>單人生死鬥</b></div>
+        <div class="stat"><span>每局人數</span><b>10 位候補生</b></div>
+        <div class="stat"><span>真人配對</span><b>Firebase 房間</b></div>
+        <button id="match-button" class="primary">⚡ 開始配對</button>
+        <div class="hint">WASD 移動；電腦可點畫面或普攻按鈕自動鎖定，也可拖曳瞄準。大招按鈕可點擊/拖曳，右鍵亦可施放；手機使用虛擬搖桿與雙按鈕。</div>
+      </section>
+    </div>
+  </section>
+  <section id="queue-screen" class="screen">
+    <div class="modal glass">
+      <div class="eyebrow">Rain God Brawl</div><h2>正在召集候補生</h2>
+      <p>等待真人確認，最多 15 秒後由 AI 補滿本場對戰。</p>
+      <div class="queue-count">目前配對中真人：<span id="queue-number">1 / 10</span></div>
+      <div id="queue-list" class="queue-list"></div>
+      <button id="ready-button" class="ready">✓ 準備就緒 / 立即開戰</button>
+      <p class="hint">同步佇列、玩家操作與房間戰鬥狀態；若資料庫規則拒絕存取，請檢查 Firebase 權限設定。</p>
+      <p id="queue-error" role="alert"></p>
+      <button id="cancel-queue" class="secondary">取消配對</button>
+    </div>
+  </section>
+  <section id="result-screen" class="screen">
+    <div class="modal glass">
+      <div class="eyebrow">Match complete</div><h2 id="result-title">雨停了</h2>
+      <div id="result-rank" class="result-rank">第 1 名</div>
+      <div class="result-stats"><div><b id="result-kills">0</b>擊殺</div><div><b id="result-cubes">0</b>甘露寶石</div></div>
+      <p id="result-copy">最後存活的雨神，平息了風暴！</p>
+      <div class="result-actions"><button id="again-button" class="primary">再來一局</button><button id="lobby-button" class="secondary">返回大廳</button></div>
+    </div>
+  </section>
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-box hud-player"><strong id="hud-name">小嵐</strong>　<span id="hud-cubes">💎 0</span><div class="bar"><i id="hp-fill"></i></div><div id="hp-text">1000 / 1000</div><div id="ammo-text">彈藥 ●●●</div></div>
+      <div class="hud-box"><strong id="alive-count">10</strong> 位存活<br><span id="storm-timer">酸雨來襲：20</span><br><span id="net-status">單機練習</span></div>
+      <div class="hud-box">淘汰 <strong id="kill-count">0</strong><span class="desktop-tip"><br>WASD 移動・點擊攻擊・右鍵大招</span></div>
+    </div>
+    <div id="aim-label"></div>
+    <div id="game-message"></div>
+    <div id="controls">
+      <div id="stick-zone"><div id="stick-base"></div><div id="stick-knob"></div></div>
+      <div class="mobile-actions"><button id="attack-touch" class="action" aria-label="普攻，點擊自動瞄準，拖曳指定方向"><span class="action-label">💧<br>普攻</span></button><button id="super-touch" class="action super" aria-label="超級技能，能量集滿後點擊或拖曳施放"><svg class="energy-ring" viewBox="0 0 72 72" aria-hidden="true"><circle id="super-ring" cx="36" cy="36" r="32"></circle></svg><span class="action-label">⚡<br>大招</span></button></div>
+    </div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+<script>
+(() => {
+  "use strict";
+  const heroes = [
+    {name:"晴天娃娃．小嵐",short:"小嵐",emoji:"☀️",role:"均衡射手 / 新手友好",attack:"水滴連射",super:"大晴天烈陽波",color:"#5bd3ff",hp:1000,damage:105,range:340,speed:178,kind:"triple"},
+    {name:"雷公力士．轟雷",short:"轟雷",emoji:"🌩️",role:"近戰坦克 / 控場重裝",attack:"震地雷拳",super:"九霄落雷躍",color:"#ad8bff",hp:1500,damage:185,range:105,speed:143,kind:"melee"},
+    {name:"霧隱忍者．朧",short:"朧",emoji:"🥷",role:"高機動刺客 / 爆發收割",attack:"水月苦無",super:"濃霧分身術",color:"#6fd8d0",hp:850,damage:76,range:230,speed:215,kind:"fan"},
+    {name:"梅雨巫女．紫陽",short:"紫陽",emoji:"🌸",role:"投擲法師 / 區域封鎖",attack:"紫陽花水球",super:"梅雨連綿陣",color:"#d996f5",hp:950,damage:95,range:290,speed:155,kind:"lob"},
+    {name:"狂風機甲．疾風號",short:"疾風號",emoji:"🤖",role:"持續火力 / 擊退壓制",attack:"高壓氣流彈",super:"超級龍捲風",color:"#ffcf59",hp:1200,damage:66,range:325,speed:155,kind:"burst"},
+    {name:"沼澤巨蛙．呱太",short:"呱太",emoji:"🐸",role:"重裝戰士 / 鉤抓開戰",attack:"泥漿泡泡",super:"神舌捕獲",color:"#88dc73",hp:1420,damage:125,range:205,speed:148,kind:"lob"},
+    {name:"冰雹紳士．弗洛斯特",short:"弗洛斯特",emoji:"☃️",role:"控場狙擊 / 減速消耗",attack:"寒冰棱鏡",super:"絕對零度領域",color:"#91c9ff",hp:900,damage:135,range:380,speed:145,kind:"pierce"},
+    {name:"虹光精靈．艾莉絲",short:"艾莉絲",emoji:"🧚",role:"靈活游擊 / 折射彈射",attack:"七彩折射光",super:"彩虹橋衝刺",color:"#ff91d9",hp:850,damage:92,range:310,speed:205,kind:"bounce"}
+  ];
+  const canvas=document.getElementById("arena"),ctx=canvas.getContext("2d");
+  const $=id=>document.getElementById(id);
+  const screens=[$("lobby-screen"),$("queue-screen"),$("result-screen")];
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const REGEN_DELAY=3,REGEN_RATE=.08;
+  let chosen=0,game=null,last=performance.now(),lastDt=0,keys={},pointer=null,drag=null,stick={x:0,y:0};
+  let database=null,clientId=makeId(),queueRef=null,roomRef=null,queueListener=null,roomStateListener=null,inputListener=null,waitingRoomRef=null,waitingRoomListener=null,waitingRoomId=null;
+  let queueHeartbeat=null,inputHeartbeat=null,snapshotHeartbeat=null,queueEntries={},queueBusy=false,launchingRoom=false,localInput={moveX:0,moveY:0,attackSeq:0,superSeq:0,attackX:0,attackY:0,attackAuto:true,superX:0,superY:0,superAuto:true},lastRoomSnapshotAt=0;
+  const FIREBASE_URL="https://project-161757768102958224-default-rtdb.firebaseio.com";
+  try{
+    const app=firebase.apps.find(a=>a.name==="rainGodBrawl")||firebase.initializeApp({databaseURL:FIREBASE_URL},"rainGodBrawl");
+    database=firebase.database(app);
+  }catch(error){console.error("Firebase initialization failed",error)}
+  function makeId(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+  function showQueueError(message){$("queue-error").textContent=message}
+  function firebaseFailure(error,context){console.error(context,error);const message=`${context}：${error&&error.message?error.message:"Firebase 連線失敗"}`;showQueueError(message);if(game&&game.roomId){$("net-status").textContent="Firebase 同步錯誤";showMessage("Firebase 同步中斷",1600)}}
+  let view={w:innerWidth,h:innerHeight,dpr:1};
+  function resize(){view.w=innerWidth;view.h=innerHeight;view.dpr=Math.min(devicePixelRatio||1,2);canvas.width=view.w*view.dpr;canvas.height=view.h*view.dpr;canvas.style.width=view.w+"px";canvas.style.height=view.h+"px";ctx.setTransform(view.dpr,0,0,view.dpr,0,0)}
+  addEventListener("resize",resize);resize();
+  function showScreen(target){screens.forEach(s=>s.classList.toggle("show",s.id===target));$("hud").classList.toggle("active",target==="");$("hud").style.display=target===""?"block":"none"}
+  function updateHero(){
+    const h=heroes[chosen];$("showcase").textContent=h.emoji;$("chosen-name").textContent=h.name;$("chosen-role").textContent=h.role;$("chosen-attack").textContent=h.attack;$("chosen-super").textContent=h.super;
+    document.querySelectorAll(".hero-card").forEach((el,i)=>el.classList.toggle("selected",i===chosen));
+  }
+  heroes.forEach((h,i)=>{const card=document.createElement("button");card.className="hero-card";card.innerHTML=`<span class="emoji">${h.emoji}</span><b>${h.short}</b>`;card.addEventListener("click",()=>{chosen=i;updateHero()});$("hero-list").append(card)});
+  updateHero();
+  async function openQueue(){
+    if(!database){showScreen("queue-screen");showQueueError("Firebase 無法初始化，請確認網路與資料庫 URL。");return}
+    cleanupRoom();stopQueueListener();showQueueError("");queueEntries={};launchingRoom=false;
+    $("ready-button").textContent="✓ 準備就緒 / 立即開戰";
+    const name=$("player-name").value.trim()||"雨境旅人",entry={uid:clientId,name,hero:chosen,ready:false,joinedAt:Date.now(),lastSeen:Date.now(),roomId:null};
+    showScreen("queue-screen");$("ready-button").disabled=true;$("queue-number").textContent="連線中…";$("queue-list").innerHTML="";
+    try{
+      queueRef=database.ref("rainGodBrawl/queue");
+      const mine=queueRef.child(clientId);
+      await mine.set(entry);
+      await mine.onDisconnect().remove();
+      queueListener=snapshot=>handleQueue(snapshot.val());
+      queueRef.on("value",queueListener,error=>firebaseFailure(error,"讀取配對佇列失敗"));
+      queueHeartbeat=setInterval(()=>mine.update({lastSeen:Date.now()}).catch(error=>firebaseFailure(error,"更新在線狀態失敗")),4000);
+    }catch(error){firebaseFailure(error,"加入 Firebase 配對失敗");$("ready-button").disabled=true}
+  }
+  function stopQueueListener(){
+    if(queueRef&&queueListener)queueRef.off("value",queueListener);
+    queueListener=null;
+    if(queueHeartbeat){clearInterval(queueHeartbeat);queueHeartbeat=null}
+  }
+  function handleQueue(value){
+    queueEntries=value||{};
+    const now=Date.now(),active=Object.values(queueEntries).filter(p=>p&&p.uid&&p.lastSeen>now-12000&&!p.roomId).sort((a,b)=>a.joinedAt-b.joinedAt||a.uid.localeCompare(b.uid));
+    if(waitingRoomId)return;
+    const mine=queueEntries[clientId];
+    const cohort=active.slice(0,10);
+    $("queue-number").textContent=`${cohort.length} / 10`;
+    $("queue-list").innerHTML="";
+    cohort.forEach(p=>{const el=document.createElement("span");el.className="queue-player";el.textContent=(p.ready?"✅ ":"🟢 ")+(p.name||"雨境旅人");$("queue-list").append(el)});
+    $("ready-button").disabled=!mine;
+    if(!mine||!cohort.some(p=>p.uid===clientId)||launchingRoom||queueBusy)return;
+    const allReady=cohort.length>0&&cohort.every(p=>p.ready);
+    const timedOut=Date.now()-cohort[0].joinedAt>=15000;
+    if(allReady||timedOut){
+      const roomId=`rb_${cohort[0].joinedAt}_${cohort[0].uid.replace(/-/g,"")}`;
+      if(cohort[0].uid===clientId&&!launchingRoom){
+        launchingRoom=true;
+        launchMatch(roomId,cohort).catch(error=>{launchingRoom=false;firebaseFailure(error,"建立對戰房間失敗")});
+      }else if(cohort[0].uid!==clientId)watchRoom(roomId);
+    }
+  }
+  async function markReady(){
+    if(!database||!queueRef||!queueRef.child(clientId))return;
+    try{await queueRef.child(clientId).update({ready:true,lastSeen:Date.now()});$("ready-button").textContent="✓ 已準備，等待其他玩家"}
+    catch(error){firebaseFailure(error,"更新準備狀態失敗")}
+  }
+  $("match-button").addEventListener("click",()=>openQueue().catch(error=>firebaseFailure(error,"配對初始化失敗")));
+  $("cancel-queue").addEventListener("click",()=>{stopQueueListener();if(queueRef)queueRef.child(clientId).remove().catch(error=>firebaseFailure(error,"離開佇列失敗"));showScreen("lobby-screen")});
+  $("ready-button").addEventListener("click",()=>markReady());
+  $("again-button").addEventListener("click",()=>openQueue().catch(error=>firebaseFailure(error,"配對初始化失敗")));
+  $("lobby-button").addEventListener("click",()=>{cleanupRoom();game=null;showScreen("lobby-screen")});
+
+  const world={w:1800,h:1200};
+  function stormRadius(){return Math.max(0,Math.min(world.w,world.h)*.49-Math.max(0,game.time-20)*4.2)}
+  function createGame(match){
+    const roster=match&&match.players?match.players:[{uid:clientId,name:$("player-name").value.trim()||"雨境旅人",hero:chosen}];
+    const chars=roster.map((p,i)=>{const h=heroes[p.hero]||heroes[0];return{uid:p.uid||clientId,name:p.name||`雨神${i+1}`,hero:Number.isInteger(p.hero)?p.hero:0,x:rand(170,world.w-170),y:rand(170,world.h-170),player:(p.uid||clientId)===clientId,isHuman:true,alive:true,hp:h.hp,maxHp:h.hp,regenDelay:0,ammo:3,energy:0,reload:0,reloadMax:.72,superCooldown:0,stun:0,invisible:0,speedBoost:0,slow:0,cubes:0,scale:1,kills:0,rank:null,lastDx:1,lastDy:0,hiddenInBush:false}});
+    const botNames=["雲朵拳王","雷雨同路人","水花小隊長","暴風茶凍","雨衣刺客","打雷不怕","積水漫遊者","晴天休假中","避雨大師"];
+    const botCount=Math.max(0,10-chars.length);
+    for(let i=0;i<botCount;i++){let id;do{id=Math.floor(Math.random()*heroes.length)}while(id===chosen&&Math.random()<.7);let x,y,tries=0;do{x=rand(110,world.w-110);y=rand(110,world.h-110);tries++}while(dist({x,y},chars[0])<390&&tries<40);const bot=heroes[id];chars.push({uid:`ai_${i}`,name:botNames[i],hero:id,x,y,player:false,isHuman:false,alive:true,hp:bot.hp,maxHp:bot.hp,regenDelay:0,ammo:3,energy:0,reload:0,reloadMax:.72,superCooldown:0,stun:0,invisible:0,speedBoost:0,slow:0,cubes:0,scale:1,kills:0,rank:null,lastDx:1,lastDy:0,hiddenInBush:false,aiAttackTimer:rand(0,.35)})}
+    const rocks=[],bushes=[],boxes=[],cubes=[];
+    for(let i=0;i<25;i++)rocks.push({x:rand(100,world.w-100),y:rand(100,world.h-100),r:rand(24,49),kind:i%3});
+    for(let i=0;i<18;i++)bushes.push({x:rand(80,world.w-80),y:rand(80,world.h-80),r:rand(46,70)});
+    for(let i=0;i<13;i++)boxes.push({x:rand(95,world.w-95),y:rand(95,world.h-95),hp:480,max:480,r:23,flash:0});
+    return {chars,rocks,bushes,boxes,cubes,shots:[],effects:[],time:0,storm:0,kills:0,ended:false,aiUpdates:0,aiAttacks:0,remoteAttacks:0,playerAttacks:0,cam:{x:chars[0].x,y:chars[0].y},world,roomId:match&&match.roomId||null,hostId:match&&match.hostId||null,isHost:!match||match.hostId===clientId,remoteInputs:{},result:null};
+  }
+  function startGame(match){
+    stopQueueListener();game=createGame(match);localInput={moveX:0,moveY:0,attackSeq:0,superSeq:0,attackX:0,attackY:0,attackAuto:true,superX:0,superY:0,superAuto:true};lastRoomSnapshotAt=Date.now();last=performance.now();showScreen("");$("hud-name").textContent=heroes[chosen].short;$("game-message").style.display="none";$("aim-label").textContent="";$("net-status").textContent=match?"Firebase 房間同步中":"單機練習";updateHud();showMessage(match?"房間同步完成":"雨境開戰！",1200);
+    if(match)setupRoomSync(match);
+  }
+  async function launchMatch(roomId,players){
+    const match={roomId,hostId:clientId,players:players.map(p=>({uid:p.uid,name:p.name,hero:p.hero}))};
+    roomRef=database.ref(`rainGodBrawl/rooms/${roomId}`);
+    await roomRef.child("meta").set({roomId,hostId:clientId,players:match.players,status:"starting",createdAt:Date.now()});
+    startGame(match);
+    await publishRoomState();
+    await roomRef.child("meta").update({status:"running"});
+  }
+  function watchRoom(roomId){
+    if(waitingRoomId===roomId||!database)return;
+    if(waitingRoomRef&&waitingRoomListener)waitingRoomRef.off("value",waitingRoomListener);
+    waitingRoomId=roomId;waitingRoomRef=database.ref(`rainGodBrawl/rooms/${roomId}/meta`);
+    waitingRoomListener=snapshot=>{const meta=snapshot.val();if(meta&&meta.status==="running")joinRoom(roomId).catch(error=>firebaseFailure(error,"加入房間失敗"))};
+    waitingRoomRef.on("value",waitingRoomListener,error=>firebaseFailure(error,"等待房間建立失敗"));
+  }
+  async function joinRoom(roomId){
+    if(!database||game&&game.roomId===roomId||joiningRoomId===roomId)return;
+    joiningRoomId=roomId;
+    try{
+      const room=database.ref(`rainGodBrawl/rooms/${roomId}`),snapshot=await room.child("meta").once("value"),meta=snapshot.val();
+      if(!meta||meta.status!=="running")return;
+      const mine=(meta.players||[]).find(p=>p.uid===clientId);if(!mine)return;
+      chosen=mine.hero;$("player-name").value=mine.name;updateHero();roomRef=room;
+      startGame({roomId,hostId:meta.hostId,players:meta.players});
+    }catch(error){firebaseFailure(error,"讀取對戰房間失敗")}
+    finally{joiningRoomId=null}
+  }
+  let joiningRoomId=null;
+  function setupRoomSync(match){
+    roomRef=database.ref(`rainGodBrawl/rooms/${match.roomId}`);
+    if(game.isHost){
+      inputListener=snapshot=>{if(game&&game.roomId===match.roomId)game.remoteInputs=snapshot.val()||{}};
+      roomRef.child("inputs").on("value",inputListener,error=>firebaseFailure(error,"讀取玩家操作失敗"));
+      snapshotHeartbeat=setInterval(()=>publishRoomState().catch(error=>firebaseFailure(error,"同步戰鬥狀態失敗")),180);
+    }else{
+      roomStateListener=snapshot=>{if(game&&game.roomId===match.roomId)applyRoomState(snapshot.val())};
+      roomRef.child("state").on("value",roomStateListener,error=>firebaseFailure(error,"接收戰鬥狀態失敗"));
+      inputHeartbeat=setInterval(()=>publishPlayerInput().catch(error=>firebaseFailure(error,"同步操作失敗")),120);
+    }
+  }
+  function serializeRoomState(){
+    const chars=game.chars.map(c=>({uid:c.uid,name:c.name,hero:c.hero,x:c.x,y:c.y,player:c.player,isHuman:c.isHuman,alive:c.alive,hp:c.hp,maxHp:c.maxHp,regenDelay:c.regenDelay||0,ammo:c.ammo,energy:c.energy,reload:c.reload,reloadMax:c.reloadMax,superCooldown:c.superCooldown,stun:c.stun,invisible:c.invisible,speedBoost:c.speedBoost,slow:c.slow,cubes:c.cubes,scale:c.scale,kills:c.kills,rank:c.rank,lastDx:c.lastDx,lastDy:c.lastDy,hiddenInBush:c.hiddenInBush,dash:c.dash||null,flash:c.flash||0}));
+    return{time:game.time,storm:game.storm,kills:game.kills,ended:game.ended,result:game.result,chars,rocks:game.rocks,bushes:game.bushes,boxes:game.boxes,cubes:game.cubes,shots:game.shots.map(s=>({x:s.x,y:s.y,dx:s.dx,dy:s.dy,ownerUid:s.owner?s.owner.uid:null,damage:s.damage,range:s.range,speed:s.speed,color:s.color,superShot:!!s.superShot,pierce:!!s.pierce,r:s.r,hitUids:s.hit.map(c=>c.uid)})),effects:game.effects.map(e=>{const{owner,...rest}=e;return{...rest,ownerUid:owner?owner.uid:null}}),cam:game.cam};
+  }
+  async function publishRoomState(){
+    if(!game||!game.roomId||!game.isHost||!roomRef)return;
+    if(game._publishing)return;const current=game,ref=roomRef;current._publishing=true;
+    try{await ref.child("state").set(serializeRoomState())}
+    finally{current._publishing=false}
+  }
+  function applyRoomState(state){
+    if(!game||game.isHost||!state)return;
+    game.time=state.time||0;game.storm=state.storm||0;game.kills=state.kills||0;game.ended=!!state.ended;game.result=state.result||null;
+    game.chars=(state.chars||[]).map(c=>({...c,player:c.uid===clientId,isHuman:!!c.isHuman}));
+    const byId=new Map(game.chars.map(c=>[c.uid,c]));
+    game.rocks=state.rocks||[];game.bushes=state.bushes||[];game.boxes=state.boxes||[];game.cubes=state.cubes||[];
+    game.shots=(state.shots||[]).map(s=>({...s,owner:byId.get(s.ownerUid)||null,hit:(s.hitUids||[]).map(id=>byId.get(id)).filter(Boolean)}));
+    game.effects=(state.effects||[]).map(e=>{const{ownerUid,...rest}=e;return{...rest,owner:byId.get(ownerUid)||null}});
+    const p=game.chars.find(c=>c.player);
+    if(p){game.cam.x+=(p.x-game.cam.x)*.35;game.cam.y+=(p.y-game.cam.y)*.35}
+    lastRoomSnapshotAt=Date.now();updateHud();
+    if(game.ended)showRemoteResult();
+  }
+  function showRemoteResult(){
+    if(!game||!game.result)return;
+    const p=player(),rank=p.rank||10;
+    $("result-title").textContent=rank===1?"風暴平息！":"你被淘汰了";$("result-rank").textContent=`第 ${rank} 名`;$("result-kills").textContent=p.kills||0;$("result-cubes").textContent=p.cubes||0;$("result-copy").textContent=rank===1?"最後存活的雨神，平息了酸雨風暴！":"別灰心，雨境裡還有下一場對決。";showScreen("result-screen");
+  }
+  async function publishPlayerInput(){
+    if(!game||!game.roomId||game.isHost||game.ended)return;
+    localInput.moveX=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;
+    localInput.moveY=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+stick.y;
+    const len=Math.hypot(localInput.moveX,localInput.moveY);if(len>1){localInput.moveX/=len;localInput.moveY/=len}
+    await roomRef.child(`inputs/${clientId}`).set({...localInput,updatedAt:Date.now()});
+  }
+  function cleanupRoom(){
+    if(snapshotHeartbeat){clearInterval(snapshotHeartbeat);snapshotHeartbeat=null}
+    if(inputHeartbeat){clearInterval(inputHeartbeat);inputHeartbeat=null}
+    if(roomRef&&inputListener)roomRef.child("inputs").off("value",inputListener);
+    if(roomRef&&roomStateListener)roomRef.child("state").off("value",roomStateListener);
+    if(waitingRoomRef&&waitingRoomListener)waitingRoomRef.off("value",waitingRoomListener);
+    if(roomRef&&!game?.isHost)roomRef.child(`inputs/${clientId}`).remove().catch(error=>console.error("Leaving room input failed",error));
+    inputListener=roomStateListener=waitingRoomListener=null;waitingRoomRef=null;waitingRoomId=null;roomRef=null;lastRoomSnapshotAt=0;
+  }
+  addEventListener("pagehide",()=>{if(queueRef)queueRef.child(clientId).remove().catch(()=>{});if(game&&!game.isHost&&roomRef)roomRef.child(`inputs/${clientId}`).remove().catch(()=>{})});
+  function showMessage(text,duration=1200){const el=$("game-message");el.textContent=text;el.style.display="block";clearTimeout(el._timer);el._timer=setTimeout(()=>el.style.display="none",duration)}
+  function player(){return game&&game.chars.find(c=>c.player)}
+  function alive(){return game.chars.filter(c=>c.alive!==false)}
+  function updateHud(){if(!game)return;const p=player(),h=heroes[p.hero],hp=p.hp??h.hp,max=p.maxHp??h.hp,ammo=p.ammo||0,energy=clamp(p.energy||0,0,100);$("hp-fill").style.width=clamp(hp/max*100,0,100)+"%";$("hp-text").textContent=Math.ceil(hp)+" / "+max;$("ammo-text").textContent="彈藥 "+"●".repeat(ammo)+"○".repeat(3-ammo);$("hud-cubes").textContent="💎 "+(p.cubes||0);$("alive-count").textContent=alive().length;$("kill-count").textContent=p.kills||0;$("storm-timer").textContent=game.storm?`酸雨收縮中・${Math.max(0,Math.ceil(20+Math.min(world.w,world.h)*.49/4.2-game.time))}s`:`酸雨來襲：${Math.max(0,Math.ceil(20-game.time))}`;$("super-touch").classList.toggle("ready",energy>=100);$("super-ring").style.strokeDashoffset=(201.06*(1-energy/100)).toFixed(2);$("net-status").textContent=game.roomId?(game.isHost?"Firebase 房主同步中":Date.now()-lastRoomSnapshotAt>5000?"房主連線逾時":"Firebase 房間同步中"):"單機練習"}
+  function startCharge(c){if(c.alive===false||c.superCooldown>0)return;if((c.energy||0)<100){if(c.player)showMessage("大招能量尚未集滿",700);return}c.energy=0;c.superCooldown=2;const h=heroes[c.hero],target=c.targetPoint||{x:c.x+(c.lastDx||1)*190,y:c.y+(c.lastDy||0)*190};const dx=target.x-c.x,dy=target.y-c.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
+    if(c.hero===0){fireShot(c,ux,uy,h.damage*3.1,Math.min(600,h.range+250),h.color,true,true)}
+    else if(c.hero===1){const x=clamp(target.x,35,world.w-35),y=clamp(target.y,35,world.h-35);c.x=x;c.y=y;areaDamage(c,x,y,150,h.damage*2.7);game.effects.push({type:"ring",x,y,r:155,color:h.color,t:0.6});}
+    else if(c.hero===2){c.invisible=4;c.speedBoost=4;game.effects.push({type:"smoke",x:c.x,y:c.y,r:80,color:h.color,t:1.1})}
+    else if(c.hero===3){game.effects.push({type:"rain",x:target.x,y:target.y,r:155,color:h.color,t:4,pulse:.25,owner:c})}
+    else if(c.hero===4){fireShot(c,ux,uy,h.damage*1.1,320,h.color,true,false,5)}
+    else if(c.hero===5){const hit=alive().filter(o=>o!==c&&dist(o,c)<h.range+45).sort((a,b)=>dist(a,c)-dist(b,c))[0];if(hit){hit.x=clamp(c.x+ux*46,30,world.w-30);hit.y=clamp(c.y+uy*46,30,world.h-30);hit.stun=1.0;damage(hit,h.damage*1.8,c)}else{c.x=clamp(c.x+ux*180,30,world.w-30);c.y=clamp(c.y+uy*180,30,world.h-30)}}
+    else if(c.hero===6){game.effects.push({type:"frost",x:target.x,y:target.y,r:155,color:h.color,t:4,owner:c});}
+    else if(c.hero===7){c.dash={x:clamp(c.x+ux*250,30,world.w-30),y:clamp(c.y+uy*250,30,world.h-30),t:.35};game.effects.push({type:"rainbow",x:c.x,y:c.y,x2:c.dash.x,y2:c.dash.y,r:20,color:h.color,t:3})}
+    if(c.player)showMessage(h.super,900);
+  }
+  function requestAttack(x,y,auto=false){
+    const p=player();if(!p||p.alive===false)return;
+    if(game.roomId&&!game.isHost){
+      localInput.attackSeq++;localInput.attackAuto=auto;localInput.attackX=x;localInput.attackY=y;return;
+    }
+    fireAt(p,x,y,true);
+  }
+  function requestSuper(x,y,auto=false){
+    const p=player();if(!p||p.alive===false)return;
+    if((p.energy||0)<100){showMessage("大招能量尚未集滿",700);return}
+    if(game.roomId&&!game.isHost){
+      localInput.superSeq++;localInput.superAuto=auto;localInput.superX=x;localInput.superY=y;return;
+    }
+    p.targetPoint={x,y};startCharge(p);
+  }
+  function autoTarget(c,range){
+    let best=null,bd=range;
+    for(const o of alive()){if(o===c||o.invisible>0||(o.hiddenInBush&&dist(o,c)>70))continue;const d=dist(c,o);if(d<bd){bd=d;best=o}}
+    let box=null,boxD=range;
+    for(const b of game.boxes){if(b.hp<=0)continue;const d=dist(c,b);if(d<boxD){boxD=d;box=b}}
+    if(!best&&!box)return null;
+    return box&&(!best||boxD<bd*.72)?{object:box,box:true}:{object:best,box:false};
+  }
+  function updateAI(c,targets,dt){
+    game.aiUpdates++;
+    const h=heroes[c.hero];
+    const target=targets.filter(o=>o!==c&&o.alive!==false&&!(o.hiddenInBush&&dist(o,c)>55)&&!(o.invisible>0)).sort((a,b)=>dist(a,c)-dist(b,c))[0];
+    if(!target)return{x:0,y:0};
+    const dx=target.x-c.x,dy=target.y-c.y,d=Math.hypot(dx,dy)||1;
+    const box=game.boxes.filter(b=>b.hp>0).sort((a,b)=>dist(a,c)-dist(b,c))[0];
+    const useBox=box&&dist(box,c)<Math.min(220,d*.8);
+    const aim=useBox?box:target,ad=Math.max(1,dist(aim,c)),ax=(aim.x-c.x)/ad,ay=(aim.y-c.y)/ad;
+    c.lastDx=ax;c.lastDy=ay;
+    c.aiAttackTimer=Math.max(0,(c.aiAttackTimer||0)-dt);
+    if(c.aiAttackTimer===0&&c.reload<=0&&c.ammo>0&&ad<=h.range*1.08){
+      fireAt(c,aim.x+rand(-12,12),aim.y+rand(-12,12));
+      c.aiAttackTimer=.18;
+    }
+    if((c.energy||0)>=100&&c.superCooldown<=0&&ad<h.range*.9&&Math.random()<dt*.22){
+      c.targetPoint={x:target.x,y:target.y};
+      startCharge(c);
+    }
+    const ideal=Math.max(54,h.range*.62);
+    if(useBox)return{x:ax,y:ay};
+    if(d>ideal*1.15)return{x:dx/d,y:dy/d};
+    if(d<ideal*.55)return{x:-dx/d*.65,y:-dy/d*.65};
+    return{x:(-dy/d)*.22,y:(dx/d)*.22};
+  }
+  function resolveCollision(c){
+    for(let pass=0;pass<2;pass++){
+      for(const solid of game.rocks.concat(game.boxes.filter(b=>b.hp>0))){
+        const dx=c.x-solid.x,dy=c.y-solid.y,d=Math.hypot(dx,dy),min=(solid.r||22)+12;
+        if(d<min){const angle=d<.001?((c.x+c.y)%6.28):Math.atan2(dy,dx),nx=d<.001?Math.cos(angle):dx/d,ny=d<.001?Math.sin(angle):dy/d;c.x=solid.x+nx*min;c.y=solid.y+ny*min}
+      }
+    }
+    c.x=clamp(c.x,34,world.w-34);c.y=clamp(c.y,34,world.h-34);
+  }
+  function fireAt(c,x,y,manual=false){
+    if(!game||game.ended||c.alive===false||c.reload>0||c.ammo<=0)return;
+    if(c.player)game.playerAttacks++;else if(c.isHuman)game.remoteAttacks++;else game.aiAttacks++;
+    const h=heroes[c.hero],dx=x-c.x,dy=y-c.y,d=Math.hypot(dx,dy)||1;let ux=dx/d,uy=dy/d;
+    if(!manual&&h.kind==="melee"){ux=dx/d;uy=dy/d}
+    c.lastDx=ux;c.lastDy=uy;c.reload=h.kind==="burst"?.95:.72;c.reloadMax=c.reload;c.ammo=Math.max(0,(c.ammo??3)-1);
+    if(h.kind==="melee"){areaDamage(c,c.x+ux*48,c.y+uy*48,76,h.damage);game.effects.push({type:"ring",x:c.x+ux*45,y:c.y+uy*45,r:60,color:h.color,t:.36});return}
+    if(h.kind==="triple"){[-.13,0,.13].forEach(a=>fireShot(c,ux*Math.cos(a)-uy*Math.sin(a),uy*Math.cos(a)+ux*Math.sin(a),h.damage*.66,h.range,h.color));return}
+    if(h.kind==="fan"){for(let i=-1;i<=1;i++)fireShot(c,ux*Math.cos(i*.19)-uy*Math.sin(i*.19),uy*Math.cos(i*.19)+ux*Math.sin(i*.19),h.damage,h.range,h.color);return}
+    if(h.kind==="burst"){for(let i=0;i<5;i++)setTimeout(()=>{if(game&&!game.ended&&c.alive)fireShot(c,ux+rand(-.055,.055),uy+rand(-.055,.055),h.damage,h.range,h.color)},i*75);return}
+    fireShot(c,ux,uy,h.damage,h.range,h.color,false,h.kind==="pierce");
+  }
+  function fireShot(c,dx,dy,power,range,color,superShot=false,pierce=false,count=1){
+    const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
+    const boostedPower=power*(1+(c.cubes||0)*.1);
+    for(let i=0;i<count;i++)game.shots.push({x:c.x+dx*25,y:c.y+dy*25,dx,dy,owner:c,damage:boostedPower,range,speed:superShot?550:430,color,superShot,pierce,hit:[],r:superShot?10:6});
+  }
+  function damage(target,amount,source){
+    if(!target||target.alive===false)return;
+    if(target.invulnerable>0)return;
+    target.hp-=amount;target.regenDelay=REGEN_DELAY;target.flash=.12;target.hitShake=.18;if(source&&source.isHuman){source.energy=Math.min(100,(source.energy||0)+amount*.11)}
+    const col=source&&heroes[source.hero]?heroes[source.hero].color:"#fff";
+    game.effects.push({type:"text",x:target.x,y:target.y-26,text:Math.round(amount),color:source&&source.cubes?"#ffd95e":"#fff",t:.7});
+    if(target.hp<=0){
+      target.alive=false;target.rank=alive().length+1;
+      const drop=Math.ceil((target.cubes||0)/2);for(let i=0;i<drop;i++)game.cubes.push({x:target.x+rand(-20,20),y:target.y+rand(-20,20),r:9});
+      game.effects.push({type:"pop",x:target.x,y:target.y,r:40,color:col,t:.65});
+      if(source&&source!==target){source.kills=(source.kills||0)+1;if(source.isHuman)game.kills++}
+      if(target.player&&!game.roomId){finishGame(false);return}
+    }
+  }
+  function areaDamage(owner,x,y,r,amount){const boosted=amount*(1+(owner.cubes||0)*.1);for(const c of alive())if(c!==owner&&dist(c,{x,y})<r+14)damage(c,boosted,owner);for(const b of game.boxes)if(b.hp>0&&dist(b,{x,y})<r+b.r)b.hp-=boosted}
+  function update(dt){
+    if(!game||game.ended)return;game.time+=dt;
+    const p=player();if(!p)return;
+    if(game.roomId&&!game.isHost){
+      game.cam.x+=(p.x-game.cam.x)*Math.min(1,dt*6);game.cam.y+=(p.y-game.cam.y)*Math.min(1,dt*6);
+      updateHud();return;
+    }
+    const active=alive();
+    for(const c of active){
+      const h=heroes[c.hero];c.hp??=h.hp;c.maxHp??=h.hp;c.energy??=0;c.ammo??=3;c.reloadMax??=.72;c.reload=Math.max(0,(c.reload||0)-dt);if(c.reload===0&&c.ammo<3){c.ammo++;if(c.ammo<3){c.reload=.48;c.reloadMax=.48}}c.superCooldown=Math.max(0,(c.superCooldown||0)-dt);c.stun=Math.max(0,(c.stun||0)-dt);c.invisible=Math.max(0,(c.invisible||0)-dt);c.speedBoost=Math.max(0,(c.speedBoost||0)-dt);c.flash=Math.max(0,(c.flash||0)-dt);c.invulnerable=Math.max(0,(c.invulnerable||0)-dt);c.regenDelay=Math.max(0,(c.regenDelay||0)-dt);
+      if(c.dash){c.invulnerable=.12;c.x+=(c.dash.x-c.x)*Math.min(1,dt*11);c.y+=(c.dash.y-c.y)*Math.min(1,dt*11);c.dash.t-=dt;if(c.dash.t<=0)c.dash=null}
+      if(c.stun>0)continue;
+      let mx=0,my=0;
+      if(c.isHuman&&c.player){mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;my=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+stick.y;const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m}}
+      else if(c.isHuman){
+        const input=game.remoteInputs[c.uid],fresh=input&&Date.now()-(input.updatedAt||0)<1800;
+        if(fresh){mx=clamp(Number(input.moveX)||0,-1,1);my=clamp(Number(input.moveY)||0,-1,1);
+          if(input.attackSeq>(c.remoteAttackSeq||0)&&c.reload<=0&&c.ammo>0){const target=input.attackAuto?autoTarget(c,h.range):null,point=target?target.object:{x:clamp(Number(input.attackX)||c.x,0,world.w),y:clamp(Number(input.attackY)||c.y,0,world.h)};fireAt(c,point.x,point.y,true);c.remoteAttackSeq=input.attackSeq}
+          if(input.superSeq>(c.remoteSuperSeq||0)&&(c.energy||0)>=100&&c.superCooldown<=0){const target=input.superAuto?autoTarget(c,h.range):null;c.targetPoint=target?{x:target.object.x,y:target.object.y}:{x:clamp(Number(input.superX)||c.x,0,world.w),y:clamp(Number(input.superY)||c.y,0,world.h)};startCharge(c);c.remoteSuperSeq=input.superSeq}
+        }
+      }else{const aiMove=updateAI(c,active,dt);mx=aiMove.x;my=aiMove.y}
+      if(mx||my){const speed=h.speed*(c.speedBoost>0?1.3:1)*(c.slow>0?.5:1);c.x=clamp(c.x+mx*speed*dt,34,world.w-34);c.y=clamp(c.y+my*speed*dt,34,world.h-34);c.lastDx=mx;c.lastDy=my}
+      c.hiddenInBush=game.bushes.some(b=>dist(c,b)<b.r*.72);
+      resolveCollision(c);
+      for(const box of game.boxes)if(box.hp>0&&dist(c,box)<box.r+24&&c.player&&c.reload<=.12&&keys.Space)fireAt(c,box.x,box.y,true);
+      for(let i=game.cubes.length-1;i>=0;i--){const cube=game.cubes[i];if(dist(c,cube)<23){c.cubes=(c.cubes||0)+1;c.maxHp+=400;c.hp=Math.min(c.maxHp,c.hp+400);c.damageBonus=(c.damageBonus||0)+.1;c.scale=(c.scale||1)+.035;game.cubes.splice(i,1);if(c.player)showMessage("甘露強化 +400 HP / 傷害 +10%",850)}}
+      const center={x:world.w/2,y:world.h/2},outsideStorm=game.storm&&dist(c,center)>stormRadius();
+      if(outsideStorm){c.regenDelay=REGEN_DELAY;c.hp-=c.maxHp*.15*dt;if(c.player&&Math.random()<dt*2)game.effects.push({type:"text",x:c.x,y:c.y-18,text:"酸雨侵蝕",color:"#ef8cff",t:.45});if(c.hp<=0){damage(c,999999,null);if(c.player)finishGame(false)}}
+      else if(c.regenDelay===0&&c.hp<c.maxHp)c.hp=Math.min(c.maxHp,c.hp+c.maxHp*REGEN_RATE*dt)
+    }
+    if(game.time>20)game.storm=1;
+    for(const b of game.boxes){b.flash=Math.max(0,b.flash-dt);if(b.hp<=0&&b.hp>-500){b.hp=-500;for(let i=0;i<2;i++)game.cubes.push({x:b.x+rand(-20,20),y:b.y+rand(-18,18),r:9})}}
+    for(let i=game.shots.length-1;i>=0;i--){const s=game.shots[i];const step=s.speed*dt;s.x+=s.dx*step;s.y+=s.dy*step;s.range-=step;let remove=s.range<=0||s.x<20||s.y<20||s.x>world.w-20||s.y>world.h-20;
+      for(const rock of game.rocks)if(!remove&&dist(s,rock)<rock.r){game.effects.push({type:"ring",x:s.x,y:s.y,r:18,color:s.color,t:.22});remove=!s.pierce}
+      for(const box of game.boxes)if(!remove&&box.hp>0&&dist(s,box)<box.r+s.r){box.hp-=s.damage;box.flash=.12;remove=!s.pierce}
+      for(const c of alive())if(!remove&&c!==s.owner&&!s.hit.includes(c)&&dist(s,c)<s.r+13){s.hit.push(c);damage(c,s.damage,s.owner);if(s.owner.hero===7&&s.pierce)s.damage*=1.15;remove=!s.pierce}
+      if(remove)game.shots.splice(i,1);
+    }
+    for(let i=game.effects.length-1;i>=0;i--){const e=game.effects[i];e.t-=dt;if(e.type==="rain"&&e.t>0){e.pulse-=dt;if(e.pulse<=0){areaDamage(e.owner,e.x,e.y,e.r,68);e.pulse=.5}}
+      if(e.type==="frost"&&e.t>0){for(const c of alive())if(c!==e.owner&&dist(c,e)<e.r){c.slow=1.4;damage(c,18*dt,e.owner)}}
+      if(e.t<=0)game.effects.splice(i,1)}
+    for(const c of active){c.slow=Math.max(0,(c.slow||0)-dt);if(c.slow>0&&c.player){/* visual slow is reflected by movement input */}}
+    game.cam.x+=(p.x-game.cam.x)*Math.min(1,dt*6);game.cam.y+=(p.y-game.cam.y)*Math.min(1,dt*6);
+    updateHud();
+    if(active.length<=1){const winner=active[0];if(winner)winner.rank=1;finishGame(!!p.alive)}
+  }
+  function finishGame(won){
+    if(!game||game.ended)return;game.ended=true;
+    const p=player();if(p&&p.alive) p.rank=1;
+    const rank=p.rank||Math.max(2,alive().length+1);
+    game.result={winnerId:alive()[0]&&alive()[0].uid||null,endedAt:Date.now()};
+    $("result-title").textContent=rank===1?"風暴平息！":"你被淘汰了";$("result-rank").textContent=`第 ${rank} 名`;$("result-kills").textContent=p.kills||0;$("result-cubes").textContent=p.cubes||0;$("result-copy").textContent=rank===1?"最後存活的雨神，平息了酸雨風暴！":"別灰心，雨境裡還有下一場對決。";showScreen("result-screen");
+    if(game.roomId&&game.isHost){publishRoomState().catch(error=>firebaseFailure(error,"傳送結算狀態失敗"));roomRef.child("meta").update({status:"finished",endedAt:Date.now()}).catch(error=>firebaseFailure(error,"更新房間狀態失敗"))}
+  }
+  function draw(){
+    ctx.clearRect(0,0,view.w,view.h);
+    const cam=game?game.cam:{x:world.w/2,y:world.h/2},scale=Math.min(view.w/950,view.h/680,1),offsetX=view.w/2-cam.x*scale,offsetY=view.h/2-cam.y*scale;
+    ctx.save();ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
+    ctx.fillStyle="#426d65";ctx.fillRect(0,0,world.w,world.h);
+    ctx.strokeStyle="#719185";ctx.lineWidth=2;for(let x=0;x<=world.w;x+=82){for(let y=0;y<=world.h;y+=82){ctx.strokeRect(x,y,82,82);ctx.fillStyle=((x+y)/82)%2?"#ffffff05":"#051c180a";ctx.fillRect(x,y,82,82)}}
+    for(let i=0;i<85;i++){const x=((i*197+31)%world.w),y=((i*317+43)%world.h);ctx.fillStyle="#b9d1bb10";ctx.beginPath();ctx.ellipse(x,y,rand(6,20),rand(3,8),.4,0,Math.PI*2);ctx.fill()}
+    if(game){for(const b of game.bushes){ctx.fillStyle="#164c4b";ctx.beginPath();ctx.ellipse(b.x,b.y,b.r,b.r*.68,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#60a77b";ctx.lineWidth=3;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(b.x+i*12,b.y+12);ctx.quadraticCurveTo(b.x+i*8,b.y-28,b.x+i*17,b.y-b.r*.72);ctx.stroke()}}
+      for(const r of game.rocks){ctx.fillStyle="#263b4a";ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*.75,-.3,0,Math.PI*2);ctx.fill();ctx.fillStyle="#526879";ctx.beginPath();ctx.ellipse(r.x-r.r*.18,r.y-r.r*.2,r.r*.66,r.r*.38,-.3,Math.PI,Math.PI*2);ctx.fill()}
+      for(const b of game.boxes)if(b.hp>0){ctx.fillStyle=b.flash>0?"#fff":"#9b693c";ctx.strokeStyle="#503d2c";ctx.lineWidth=4;ctx.fillRect(b.x-22,b.y-19,44,38);ctx.strokeRect(b.x-22,b.y-19,44,38);ctx.strokeStyle="#d6aa61";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(b.x-18,b.y-10);ctx.lineTo(b.x+18,b.y+10);ctx.moveTo(b.x+18,b.y-10);ctx.lineTo(b.x-18,b.y+10);ctx.stroke();ctx.fillStyle="#111";ctx.fillRect(b.x-23,b.y-28,46,5);ctx.fillStyle="#8cff9a";ctx.fillRect(b.x-23,b.y-28,46*clamp(b.hp/b.max,0,1),5)}
+      const center={x:world.w/2,y:world.h/2};const radius=game.storm?stormRadius():Math.min(world.w,world.h)*.49;
+      if(game.storm){ctx.fillStyle="#30113e66";ctx.beginPath();ctx.rect(0,0,world.w,world.h);ctx.arc(center.x,center.y,radius,0,Math.PI*2,true);ctx.fill("evenodd");ctx.strokeStyle="#ca67ee";ctx.lineWidth=5;ctx.beginPath();ctx.arc(center.x,center.y,radius,0,Math.PI*2);ctx.stroke()}
+      for(const cube of game.cubes){ctx.fillStyle="#a5ff70";ctx.shadowColor="#75ff5c";ctx.shadowBlur=15;ctx.beginPath();ctx.moveTo(cube.x,cube.y-10);ctx.lineTo(cube.x+9,cube.y);ctx.lineTo(cube.x,cube.y+10);ctx.lineTo(cube.x-9,cube.y);ctx.closePath();ctx.fill();ctx.shadowBlur=0}
+      for(const e of game.effects){if(e.type==="text"){ctx.font="bold 20px system-ui";ctx.textAlign="center";ctx.fillStyle=e.color;ctx.globalAlpha=clamp(e.t/.3,0,1);ctx.fillText(e.text,e.x,e.y-e.t*28);ctx.globalAlpha=1}
+        else if(e.type==="rain"||e.type==="frost"){ctx.globalAlpha=.20;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=e.color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.stroke()}
+        else if(e.type==="ring"||e.type==="pop"||e.type==="smoke"){ctx.globalAlpha=clamp(e.t,0,1);ctx.strokeStyle=e.color;ctx.lineWidth=5;ctx.beginPath();ctx.arc(e.x,e.y,e.r*(1+(1-e.t)),0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1}
+        else if(e.type==="rainbow"){ctx.globalAlpha=.4;ctx.strokeStyle=e.color;ctx.lineWidth=e.r;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x2,e.y2);ctx.stroke();ctx.globalAlpha=1}}
+      for(const s of game.shots){ctx.fillStyle=s.color;ctx.shadowColor=s.color;ctx.shadowBlur=15;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle="#ffffff99";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x-s.dx*15,s.y-s.dy*15);ctx.lineTo(s.x,s.y);ctx.stroke()}
+      const localPlayer=player();
+      for(const c of alive()){const h=heroes[c.hero];if(c.invisible>0&&!c.player)continue;if(c.hiddenInBush&&!c.player&&localPlayer&&dist(c,localPlayer)>70)continue;const size=26*(c.scale||1);ctx.fillStyle="#0005";ctx.beginPath();ctx.ellipse(c.x,c.y+17,size*.8,8,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=c.invisible>0?.38:1;ctx.font=`${size*1.65}px system-ui`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(h.emoji,c.x+(c.flash>0?rand(-3,3):0),c.y);if(c.flash>0){ctx.globalAlpha=.7;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(c.x,c.y,size*.48,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+        const hudWidth=54/scale,hudHeight=5/scale,hudTop=c.y-size*1.65*.5-12/scale,hudLeft=c.x-hudWidth/2;
+        ctx.font=`bold ${9/scale}px system-ui`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#f5fbff";ctx.fillText(`${Math.ceil(c.hp)} / ${Math.ceil(c.maxHp)}`,c.x,hudTop);
+        ctx.fillStyle="#09121d";ctx.fillRect(hudLeft,hudTop+6/scale,hudWidth,hudHeight);ctx.fillStyle=c.hp/c.maxHp>.35?"#58f59b":"#ff6879";ctx.fillRect(hudLeft,hudTop+6/scale,hudWidth*clamp(c.hp/c.maxHp,0,1),hudHeight);
+        const ammoGap=2/scale,ammoW=9/scale,ammoH=4/scale,ammoY=hudTop+14/scale,ammoStart=c.x-(ammoW*3+ammoGap*2)/2,progress=clamp(1-(c.reload||0)/(c.reloadMax||.72),0,1);
+        for(let i=0;i<3;i++){const x=ammoStart+i*(ammoW+ammoGap);ctx.fillStyle="#08131d";ctx.fillRect(x,ammoY,ammoW,ammoH);ctx.fillStyle=i<c.ammo?"#8fe6ff":i===c.ammo&&c.ammo<3?"#ffdb68":"#506171";ctx.fillRect(x,ammoY,ammoW*(i<c.ammo?1:i===c.ammo?progress:0),ammoH);ctx.strokeStyle="#d8f6ff99";ctx.lineWidth=1/scale;ctx.strokeRect(x,ammoY,ammoW,ammoH)}
+        if(c.player){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(c.x,c.y,31,0,Math.PI*2);ctx.stroke();if(c.energy>=100){ctx.strokeStyle="#ffe76c";ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,37,-Math.PI/2,Math.PI*1.5);ctx.stroke()}}
+      }
+    }else{
+      for(let i=0;i<8;i++){const x=120+(i*214)%world.w,y=120+(i*167)%world.h;ctx.font="52px system-ui";ctx.textAlign="center";ctx.fillText(["☀️","🌩️","🥷","🌸","🤖","🐸","☃️","🧚"][i],x,y)}
+    }
+    ctx.restore();
+    if(game&&drag){const p=player(),h=heroes[p.hero],sx=(p.x-game.cam.x)*scale+view.w/2,sy=(p.y-game.cam.y)*scale+view.h/2,ex=drag.x,ey=drag.y;ctx.save();ctx.strokeStyle=drag.super?"#ffd767":"#b9efff";ctx.lineWidth=3;ctx.setLineDash([9,7]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(ex,ey,9,0,Math.PI*2);ctx.stroke();ctx.restore()}
+    // Rain streaks are screen-space so they remain visible while the camera follows the player.
+    ctx.strokeStyle="#c7edff30";ctx.lineWidth=1;for(let i=0;i<26;i++){const x=(i*83+performance.now()*.09)%view.w,y=(i*137+performance.now()*.25)%view.h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-7,y+16);ctx.stroke()}
+  }
+  function loop(now){const dt=Math.min(.04,(now-last)/1000);last=now;lastDt=dt;if(game&&!game.ended)update(dt);draw();requestAnimationFrame(loop)}
+  requestAnimationFrame(loop);
+  window.RainGodDebug=()=>{if(!game)return{running:false};const p=player(),bots=game.chars.filter(c=>!c.isHuman);return{running:!game.ended,roomId:game.roomId,host:game.isHost,time:Math.round(game.time*10)/10,dt:Math.round(lastDt*10000)/10000,player:{alive:p.alive,hp:Math.round(p.hp),maxHp:Math.round(p.maxHp),regenDelay:Math.round((p.regenDelay||0)*10)/10,ammo:p.ammo,reload:Math.round(p.reload*100)/100,energy:Math.round(p.energy),attacks:game.playerAttacks,x:Math.round(p.x),y:Math.round(p.y)},ai:{total:bots.length,alive:bots.filter(c=>c.alive!==false).length,updates:game.aiUpdates,attacks:game.aiAttacks,moving:bots.filter(c=>Math.hypot(c.lastDx||0,c.lastDy||0)>.05).length,positions:bots.slice(0,4).map(c=>({name:c.name,x:Math.round(c.x),y:Math.round(c.y)}))},remoteHumans:game.chars.filter(c=>c.isHuman&&!c.player).length,remoteAttacks:game.remoteAttacks,input:{x:stick.x,y:stick.y},camera:{x:Math.round(game.cam.x),y:Math.round(game.cam.y)},projectiles:game.shots.length}};
+  function worldPoint(clientX,clientY){if(!game)return{x:0,y:0};const scale=Math.min(view.w/950,view.h/680,1);return{x:game.cam.x+(clientX-view.w/2)/scale,y:game.cam.y+(clientY-view.h/2)/scale}}
+  canvas.addEventListener("pointerdown",e=>{if(!game||game.ended)return;if(e.button===2){const pt=worldPoint(e.clientX,e.clientY);requestSuper(pt.x,pt.y,false);return}if(e.button!==0)return;pointer={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()};drag={x:e.clientX,y:e.clientY,super:false};canvas.setPointerCapture(e.pointerId)});
+  addEventListener("pointermove",e=>{if(pointer&&pointer.id===e.pointerId&&drag){drag.x=e.clientX;drag.y=e.clientY;const label=$("aim-label");label.textContent=Math.hypot(drag.x-pointer.x,drag.y-pointer.y)>12?"鬆開發射":"瞄準中…"}});
+  canvas.addEventListener("pointerup",e=>{if(!pointer||pointer.id!==e.pointerId||!game)return;const d=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y),p=player();if(d<14){const found=autoTarget(p,heroes[p.hero].range);if(found)requestAttack(found.object.x,found.object.y,true);else requestAttack(p.x+(p.lastDx||1)*200,p.y+(p.lastDy||0)*200,true)}else{const aim=worldPoint(e.clientX,e.clientY);requestAttack(aim.x,aim.y,false)}pointer=null;drag=null;$("aim-label").textContent=""});
+  canvas.addEventListener("pointercancel",e=>{if(pointer&&pointer.id===e.pointerId){pointer=null;drag=null;$("aim-label").textContent=""}});
+  canvas.addEventListener("contextmenu",e=>e.preventDefault());
+  addEventListener("keydown",e=>{keys[e.code]=true;if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();if(e.code==="KeyQ"&&game&&!game.ended){const target=autoTarget(player(),heroes[player().hero].range);const pt=target?target.object:worldPoint(view.w/2,view.h/2);requestSuper(pt.x,pt.y,!!target)}});
+  addEventListener("keyup",e=>{keys[e.code]=false});
+  $("attack-touch").addEventListener("pointerdown",e=>{e.preventDefault();if(!game)return;e.currentTarget.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,super:false};pointer={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()}});
+  $("attack-touch").addEventListener("pointerup",e=>{e.preventDefault();if(!pointer||pointer.id!==e.pointerId||!game)return;const p=player(),d=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y);if(d<18){const t=autoTarget(p,heroes[p.hero].range);if(t)requestAttack(t.object.x,t.object.y,true);else requestAttack(p.x+(p.lastDx||1)*180,p.y+(p.lastDy||0)*180,true)}else{const pt=worldPoint(e.clientX,e.clientY);requestAttack(pt.x,pt.y,false)}pointer=null;drag=null});
+  $("attack-touch").addEventListener("pointercancel",e=>{if(pointer&&pointer.id===e.pointerId){pointer=null;drag=null}});
+  $("super-touch").addEventListener("pointerdown",e=>{e.preventDefault();if(!game)return;e.currentTarget.setPointerCapture(e.pointerId);pointer={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()};drag={x:e.clientX,y:e.clientY,super:true}});
+  $("super-touch").addEventListener("pointerup",e=>{e.preventDefault();if(!pointer||pointer.id!==e.pointerId||!drag||!drag.super||!game)return;const p=player();if(Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>14){const pt=worldPoint(e.clientX,e.clientY);requestSuper(pt.x,pt.y,false)}else{const t=autoTarget(p,heroes[p.hero].range),pt=t?t.object:{x:p.x+(p.lastDx||1)*170,y:p.y+(p.lastDy||0)*170};requestSuper(pt.x,pt.y,!!t)}pointer=null;drag=null});
+  $("super-touch").addEventListener("pointercancel",e=>{if(pointer&&pointer.id===e.pointerId){pointer=null;drag=null}});
+  const stickZone=$("stick-zone"),stickBase=$("stick-base"),stickKnob=$("stick-knob");let stickId=null,stickOrigin=null;
+  stickZone.addEventListener("pointerdown",e=>{e.preventDefault();stickId=e.pointerId;stickZone.setPointerCapture(e.pointerId);stickOrigin={x:e.clientX,y:e.clientY};stickBase.style.display=stickKnob.style.display="block";stickBase.style.left=(e.clientX-stickZone.getBoundingClientRect().left-53)+"px";stickBase.style.top=(e.clientY-stickZone.getBoundingClientRect().top-53)+"px";moveStick(e)});
+  function moveStick(e){if(stickId!==e.pointerId||!stickOrigin)return;const dx=e.clientX-stickOrigin.x,dy=e.clientY-stickOrigin.y,len=Math.hypot(dx,dy),max=44,ratio=Math.min(1,max/(len||1));stick.x=dx/(len||1)*ratio;stick.y=dy/(len||1)*ratio;stickKnob.style.left=(stickOrigin.x-stickZone.getBoundingClientRect().left-24+stick.x*max)+"px";stickKnob.style.top=(stickOrigin.y-stickZone.getBoundingClientRect().top-24+stick.y*max)+"px"}
+  stickZone.addEventListener("pointermove",moveStick);function resetStick(){stickId=null;stickOrigin=null;stick.x=stick.y=0;stickBase.style.display=stickKnob.style.display="none"}stickZone.addEventListener("pointerup",resetStick);stickZone.addEventListener("pointercancel",resetStick);
+})();
+</script>
+</body>
+</html>
