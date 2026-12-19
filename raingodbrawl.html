@@ -1072,10 +1072,23 @@ body.dual-stick #aim-stick-zone{display:block}
       for(let team=0;team<2;team++){if(game.teamScores[team]>=10)game.gemHold[team]+=dt;else game.gemHold[team]=0;if(game.gemHold[team]>=15){finishGame(p.team===team,team);return}}
     }else if(game.mode==="control"){
       const point=game.controlPoint,inside=alive().filter(c=>dist(c,point)<=point.r),counts=[inside.filter(c=>c.team===0).length,inside.filter(c=>c.team===1).length];
-      if(counts[0]>0&&counts[1]===0)game.controlProgress[0]=Math.min(100,game.controlProgress[0]+dt*100/12);
-      else if(counts[1]>0&&counts[0]===0)game.controlProgress[1]=Math.min(100,game.controlProgress[1]+dt*100/12);
+      if(counts[0]>0&&counts[1]===0){game.controlProgress[0]=Math.min(100,game.controlProgress[0]+dt*100/12);game.controlProgress[1]=Math.max(0,game.controlProgress[1]-dt*3)}
+      else if(counts[1]>0&&counts[0]===0){game.controlProgress[1]=Math.min(100,game.controlProgress[1]+dt*100/12);game.controlProgress[0]=Math.max(0,game.controlProgress[0]-dt*3)}
       else if(!counts[0]&&!counts[1])game.controlProgress=game.controlProgress.map(value=>Math.max(0,value-dt*3));
       for(let team=0;team<2;team++)if(game.controlProgress[team]>=100){finishGame(p.team===team,team);return}
+    }
+  }
+  function checkVictory(p){
+    const survivors=alive();
+    if(game.mode==="showdown"){
+      if(!game.roomId&&!p.alive)finishGame(false);
+      else if(survivors.length<=1){const winner=survivors[0];if(winner)winner.rank=1;finishGame(!!p.alive)}
+      return;
+    }
+    if(game.mode==="gems"||game.mode==="control"){
+      const teamsAlive=[0,1].filter(team=>survivors.some(c=>c.team===team));
+      if(teamsAlive.length===0)finishGame(false,null);
+      else if(teamsAlive.length===1)finishGame(p.team===teamsAlive[0],teamsAlive[0]);
     }
   }
   function update(dt){
@@ -1130,14 +1143,7 @@ body.dual-stick #aim-stick-zone{display:block}
     updateHud();
     updateModeObjectives(dt,p);
     if(game.ended)return;
-    const survivors=alive();
-    if(game.mode==="showdown"){
-      if(!game.roomId&&!p.alive)finishGame(false);
-      else if(survivors.length<=1){const winner=survivors[0];if(winner)winner.rank=1;finishGame(!!p.alive)}
-    }else{
-      const teamsAlive=[0,1].filter(team=>survivors.some(c=>c.team===team));
-      if(teamsAlive.length<=1)finishGame(teamsAlive.length===1&&p.team===teamsAlive[0],teamsAlive.length?teamsAlive[0]:null);
-    }
+    checkVictory(p);
   }
   function finishGame(won,winningTeam=null){
     if(!game||game.ended)return;game.ended=true;
