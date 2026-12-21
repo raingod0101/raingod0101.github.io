@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>好友大考驗 | Raingod</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Noto Sans TC 與 Inter 字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 40%, #ec4899 100%);
+            min-height: 100vh;
+            background-attachment: fixed;
+        }
+        /* 玻璃擬態卡片效果 */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+        /* 按鈕懸浮與點擊動畫 */
+        .btn-bounce {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+        }
+        .btn-bounce:hover {
+            transform: translateY(-2px) scale(1.01);
+        }
+        .btn-bounce:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        /* 畫面切換淡入動畫 */
+        @keyframes fadeInSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .animate-view {
+            animation: fadeInSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* 浮動背景裝飾 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(5deg); }
+        }
+        .floating-emoji {
+            animation: float 6s ease-in-out infinite;
+            pointer-events: none;
+            user-select: none;
+        }
+        .raingod-decoration {
+            position: fixed;
+            z-index: 1;
+            right: max(1rem, calc((100vw - 64rem) / 2));
+            bottom: 1rem;
+            width: min(20vw, 190px);
+            pointer-events: none;
+            opacity: 0.9;
+        }
+        @media (max-width: 760px) {
+            .raingod-decoration { display: none; }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-x-hidden">
+
+    <div id="raingodDecoration" class="raingod-decoration" aria-hidden="true"></div>
+
+    <!-- 背景裝飾表情符號 -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0 opacity-20">
+        <div class="floating-emoji text-6xl absolute top-10 left-8" style="animation-delay: 0s;">💖</div>
+        <div class="floating-emoji text-5xl absolute top-24 right-12" style="animation-delay: 1.5s;">✨</div>
+        <div class="floating-emoji text-7xl absolute bottom-16 left-12" style="animation-delay: 2.5s;">🎯</div>
+        <div class="floating-emoji text-6xl absolute bottom-20 right-10" style="animation-delay: 0.8s;">🏆</div>
+        <div class="floating-emoji text-4xl absolute top-1/2 left-4" style="animation-delay: 3.2s;">🤔</div>
+    </div>
+
+    <!-- 頂部通知 Toast (取代 alert) -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300">
+        <div id="toastContent" class="px-5 py-3 rounded-full shadow-xl text-white font-bold text-sm flex items-center gap-2">
+            <i id="toastIcon" class="fa-solid fa-circle-check"></i>
+            <span id="toastText">訊息</span>
+        </div>
+    </div>
+
+    <!-- 主容器 -->
+    <main class="w-full max-w-lg z-10 my-4">
+        
+        <!-- 品牌標題列 (點擊回首頁) -->
+        <header class="text-center mb-5 cursor-pointer" onclick="navigateTo('home')">
+            <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md text-white px-4 py-1.5 rounded-full text-sm font-bold shadow-sm border border-white/30">
+                <span>💜</span>
+                <span>好友大考驗 | Raingod</span>
+                <span>✨</span>
+            </div>
+        </header>
+
+        <section class="glass-card rounded-2xl p-4 mb-4 text-sm text-gray-700" aria-live="polite">
+            <div class="flex items-center justify-between gap-3">
+                <p id="accountStatus" class="font-bold">訪客模式：可以直接建立或參加測驗</p>
+                <a id="loginLink" href="login.html" class="shrink-0 rounded-xl bg-purple-600 px-3 py-2 text-xs font-bold text-white hover:bg-purple-700">登入／註冊</a>
+            </div>
+            <p id="accountHint" class="mt-1 text-xs text-gray-500">訪客的個人清單保存在此裝置；測驗排行榜會公開給所有參加者查看。</p>
+            <div id="myRecords" class="hidden mt-3 border-t border-gray-200 pt-3">
+                <h2 class="mb-2 font-black text-gray-800">我的測驗與成績</h2>
+                <div id="myRecordsList" class="space-y-2 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- 資料庫模式提示徽章 (當切換到本地備援時顯示) -->
+        <div id="offlineBadge" class="hidden mb-4 bg-amber-100 border border-amber-300 text-amber-800 px-4 py-2.5 rounded-2xl text-xs sm:text-sm flex items-start gap-2.5 shadow-sm">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 text-base"></i>
+            <div>
+                <p class="font-bold">目前為本地備援模式 (localStorage)</p>
+                <p class="opacity-90 mt-0.5">無法連線至 Firebase 或目前資料庫權限不允許存取。資料會暫存於您的瀏覽器；如需雲端功能，請檢查 Firebase Rules。</p>
+            </div>
+        </div>
+
+        <!-- ==================== 1. 首頁 (HOME VIEW) ==================== -->
+        <section id="view-home" class="glass-card rounded-3xl p-6 sm:p-8 animate-view">
+            <div class="text-center mb-7">
+                <div class="text-6xl mb-3 drop-shadow-sm">🤔💭</div>
+                <h1 class="text-2xl sm:text-3xl font-black text-gray-800 tracking-tight leading-snug">
+                    你有多了解我？<br>
+                    <span class="bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-500">
+                        好友默契大考驗
+                    </span>
+                </h1>
+                <p class="text-gray-500 text-sm sm:text-base mt-2">
+                    建立專屬的趣味問答，分享給朋友測試誰才是你的靈魂伴侶！
+                </p>
+            </div>
+
+            <!-- 建立測驗表單 -->
+            <div class="space-y-4">
+                <div>
+                    <label for="creatorNameInput" class="block text-sm font-bold text-gray-700 mb-1.5 ml-1">
+                        第一步：輸入你的名字或暱稱
+                    </label>
+                    <input type="text" id="creatorNameInput" maxlength="20" placeholder="例如：小明、珍奶控..."
+                        class="w-full px-4 py-3.5 rounded-2xl border-2 border-purple-100 focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none text-gray-800 font-medium transition-all bg-gray-50/70">
+                </div>
+
+                <div class="flex items-center justify-between bg-purple-50/80 px-4 py-2.5 rounded-2xl border border-purple-100">
+                    <span class="text-sm font-bold text-purple-900">固定題數</span>
+                    <span class="rounded-xl bg-purple-600 px-3 py-1 text-sm font-bold text-white">10 題</span>
+                </div>
+
+                <button onclick="startCreateQuiz()" class="btn-bounce w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-500 text-white font-bold text-lg shadow-lg shadow-purple-300/60 flex items-center justify-center gap-2">
+                    <span>開始建立我的測驗</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+
+            <!-- 分隔線 -->
+            <div class="relative my-7">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-gray-200"></div>
+                </div>
+                <div class="relative flex justify-center text-xs uppercase">
+                    <span class="bg-white px-3 text-gray-400 font-bold tracking-wider">或者參與朋友的挑戰</span>
+                </div>
+            </div>
+
+            <!-- 輸入測驗代碼 -->
+            <div class="flex gap-2">
+                <input type="text" id="joinCodeInput" placeholder="貼上朋友的測驗代碼..."
+                    class="flex-1 px-4 py-3 rounded-2xl border-2 border-gray-100 focus:border-pink-400 focus:ring-4 focus:ring-pink-50 outline-none text-sm font-medium bg-gray-50/70">
+                <button onclick="joinQuizByCode()" class="btn-bounce px-5 py-3 rounded-2xl bg-gray-800 hover:bg-gray-900 text-white font-bold text-sm shadow-md whitespace-nowrap">
+                    進入作答
+                </button>
+            </div>
+
+            <!-- 範例測驗按鈕 -->
+            <button onclick="startDemoQuiz()" class="mt-4 w-full py-2.5 rounded-2xl border-2 border-dashed border-purple-200 text-purple-600 hover:bg-purple-50 font-bold text-sm transition-colors flex items-center justify-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>查看範例測驗 (直接體驗好友視角)</span>
+            </button>
+        </section>
+
+        <!-- ==================== 2. 建立測驗頁面 (CREATE VIEW) ==================== -->
+        <section id="view-create" class="hidden glass-card rounded-3xl p-6 sm:p-8 animate-view">
+            <div class="flex items-center justify-between mb-3">
+                <button onclick="navigateTo('home')" class="text-gray-400 hover:text-gray-700 text-sm font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-chevron-left"></i> 返回
+                </button>
+                <span class="text-sm font-black text-purple-600 bg-purple-100 px-3 py-1 rounded-full">固定 10 題</span>
+            </div>
+
+            <div class="text-center mb-5">
+                <h2 class="text-xl sm:text-2xl font-black text-gray-800 leading-snug">編輯題目、選項和正確答案</h2>
+                <p class="mt-2 text-sm text-gray-500">每題都已填入範例，可自行修改；選項至少 2 個，並選出正確答案。</p>
+            </div>
+
+            <div id="questionEditorList" class="mb-6 space-y-4"></div>
+            <div class="flex gap-3 border-t border-gray-100 pt-4">
+                <button onclick="navigateTo('home')" class="flex-1 rounded-2xl bg-gray-100 py-3 font-bold text-gray-600 hover:bg-gray-200">取消</button>
+                <button id="createQuizButton" onclick="finishAndSaveQuiz()" class="btn-bounce flex-1 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-500 py-3 font-bold text-white shadow-md">建立並分享</button>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 分享頁面 (SHARE VIEW) ==================== -->
+        <section id="view-share" class="hidden glass-card rounded-3xl p-6 sm:p-8 text-center animate-view">
+            <div class="text-6xl mb-3">🎉</div>
+            <h2 class="text-2xl font-black text-gray-800">測驗建立成功！</h2>
+            <p class="text-gray-500 text-sm mt-1 mb-6">
+                快把連結或代碼分享到 IG、LINE，看看誰最了解你！
+            </p>
+
+            <!-- 測驗代碼顯示區 -->
+            <div class="bg-purple-50 border-2 border-purple-100 rounded-2xl p-4 mb-4 text-left">
+                <div class="text-xs font-bold text-purple-500 uppercase mb-1">專屬測驗代碼</div>
+                <div class="flex items-center justify-between gap-2">
+                    <code id="shareQuizCode" class="text-base sm:text-lg font-black text-purple-900 break-all select-all">---</code>
+                    <button onclick="copyShareCode()" class="btn-bounce shrink-0 px-3.5 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold shadow-sm">
+                        <i class="fa-regular fa-copy mr-1"></i>複製
+                    </button>
+                </div>
+            </div>
+
+            <!-- 專屬連結顯示區 -->
+            <div class="bg-gray-50 border border-gray-200 rounded-2xl p-4 mb-6 text-left">
+                <div class="text-xs font-bold text-gray-400 uppercase mb-1">專屬測驗連結</div>
+                <input type="text" id="shareQuizUrl" readonly class="w-full bg-transparent text-xs sm:text-sm text-gray-600 font-medium outline-none mb-3">
+                <button onclick="copyShareUrl()" class="btn-bounce w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-link"></i>
+                    <span>一鍵複製分享連結</span>
+                </button>
+            </div>
+
+            <!-- 快捷功能按鈕 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="goToLeaderboard(state.currentQuizId)" class="btn-bounce py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-sm shadow-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-trophy"></i>
+                    <span>查看我的排行榜</span>
+                </button>
+                <button onclick="simulateFriendPlay()" class="btn-bounce py-3.5 rounded-2xl bg-gray-800 hover:bg-gray-900 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i>
+                    <span>模擬好友作答</span>
+                </button>
+            </div>
+
+            <button onclick="navigateTo('home')" class="mt-5 text-sm font-bold text-gray-400 hover:text-gray-600">
+                回到首頁
+            </button>
+        </section>
+
+        <!-- ==================== 4. 好友作答：輸入暱稱 (PLAY INTRO) ==================== -->
+        <section id="view-play-intro" class="hidden glass-card rounded-3xl p-6 sm:p-8 text-center animate-view">
+            <div class="w-20 h-20 mx-auto bg-gradient-to-tr from-purple-500 to-pink-400 rounded-full flex items-center justify-center text-4xl shadow-lg mb-4 text-white">
+                🙋
+            </div>
+            <h2 class="text-2xl font-black text-gray-800 leading-snug">
+                來測驗你有多了解<br>
+                <span id="playCreatorName" class="bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-500">小明</span>！
+            </h2>
+            <p class="text-gray-500 text-sm mt-2 mb-6">
+                總共有 <span id="playTotalQuestions" class="font-bold text-purple-600">5</span> 題，準備好接受默契挑戰了嗎？
+            </p>
+
+            <div class="space-y-4 text-left">
+                <div>
+                    <label for="friendNameInput" class="block text-sm font-bold text-gray-700 mb-1.5 ml-1">輸入你的暱稱</label>
+                    <input type="text" id="friendNameInput" maxlength="20" placeholder="讓朋友知道你是誰..."
+                        class="w-full px-4 py-3.5 rounded-2xl border-2 border-pink-100 focus:border-pink-500 focus:ring-4 focus:ring-pink-100 outline-none text-gray-800 font-medium bg-gray-50/70">
+                </div>
+                <button onclick="startPlayingQuiz()" class="btn-bounce w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold text-lg shadow-lg shadow-pink-300/50 flex items-center justify-center gap-2">
+                    <span>開始挑戰！</span>
+                    <i class="fa-solid fa-bolt"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 5. 好友作答中 (PLAY QUIZ) ==================== -->
+        <section id="view-play-quiz" class="hidden glass-card rounded-3xl p-6 sm:p-8 animate-view">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-bold text-gray-400">
+                    挑戰：<span id="playingCreatorLabel" class="text-gray-700">小明</span>
+                </span>
+                <span class="text-sm font-black text-pink-600 bg-pink-50 px-3 py-1 rounded-full">
+                    <span id="playProgressCurrent">1</span> / <span id="playProgressTotal">5</span>
+                </span>
+            </div>
+
+            <!-- 進度條 -->
+            <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden mb-6">
+                <div id="playProgressBar" class="h-full bg-gradient-to-r from-pink-500 to-purple-500 rounded-full transition-all duration-300" style="width: 20%;"></div>
+            </div>
+
+            <h2 id="playQuestionText" class="text-xl sm:text-2xl font-black text-gray-800 text-center leading-snug mb-6">
+                題目載入中...
+            </h2>
+
+            <!-- 選項按鈕 -->
+            <div id="playOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- 由 JS 動態產生 -->
+            </div>
+
+            <!-- 答題即時回饋區 -->
+            <div id="playFeedback" class="hidden mt-5 p-3 rounded-2xl text-center font-bold text-sm"></div>
+        </section>
+
+        <!-- ==================== 6. 結果與排行榜頁面 (RESULT & LEADERBOARD) ==================== -->
+        <section id="view-result" class="hidden glass-card rounded-3xl p-6 sm:p-8 animate-view">
+            <!-- 好友個人成績卡 (若從分享頁直接看排行榜則隱藏) -->
+            <div id="personalScoreCard" class="text-center bg-gradient-to-br from-purple-600 via-fuchsia-500 to-pink-500 text-white rounded-3xl p-6 shadow-lg mb-6 relative overflow-hidden">
+                <div class="relative z-10">
+                    <div id="resultEmoji" class="text-5xl mb-2">🏆</div>
+                    <p class="text-purple-100 text-sm font-bold">
+                        <span id="resultFriendName">好友</span> 與 <span id="resultCreatorName">小明</span> 的默契度
+                    </p>
+                    <div class="text-5xl font-black my-2 tracking-tight">
+                        <span id="resultPercent">80</span><span class="text-2xl font-bold">%</span>
+                    </div>
+                    <div class="inline-block bg-white/20 backdrop-blur-sm px-4 py-1 rounded-full text-sm font-bold mb-2">
+                        答對 <span id="resultScore">4</span> / <span id="resultTotal">5</span> 題
+                    </div>
+                    <p id="resultComment" class="text-sm font-medium text-white/95 mt-1">
+                        哇！根本是靈魂伴侶等級！
+                    </p>
+                </div>
+            </div>
+
+            <!-- 排行榜標題 -->
+            <div class="flex items-center justify-between mb-3 px-1">
+                <h3 class="text-lg font-black text-gray-800 flex items-center gap-2">
+                    <i class="fa-solid fa-crown text-amber-400"></i>
+                    <span>好友默契排行榜</span>
+                </h3>
+                <button onclick="refreshLeaderboard()" class="text-xs font-bold text-purple-600 hover:text-purple-800 flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-right"></i> 更新
+                </button>
+            </div>
+
+            <!-- 排行榜列表 -->
+            <div id="leaderboardList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1 mb-6">
+                <div class="text-center text-gray-400 text-sm py-6">載入排行榜中...</div>
+            </div>
+
+            <!-- 底部按鈕 -->
+            <div class="space-y-2.5">
+                <button onclick="navigateTo('home')" class="btn-bounce w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-500 text-white font-bold text-base shadow-md flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-sparkles"></i>
+                    <span>我也要建立自己的測驗！</span>
+                </button>
+                <button onclick="copyCurrentQuizLink()" class="w-full py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm transition-colors">
+                    複製這個測驗的分享連結
+                </button>
+            </div>
+        </section>
+
+        <!-- 載入中遮罩 -->
+        <div id="loadingOverlay" class="hidden fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div class="bg-white rounded-3xl px-8 py-6 flex flex-col items-center shadow-2xl">
+                <div class="w-10 h-10 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mb-3"></div>
+                <p id="loadingText" class="text-gray-700 font-bold text-sm">資料處理中...</p>
+            </div>
+        </div>
+
+    </main>
+
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+    <script>
+        // ==================== 設定與常數 ====================
+        const FIREBASE_BASE_URL = "https://project-161757768102958224-default-rtdb.firebaseio.com";
+        const LOCAL_STORAGE_QUIZZES = "buddymojo_quizzes_v1";
+        const LOCAL_STORAGE_RESULTS = "buddymojo_results_v1";
+        const LOCAL_STORAGE_PROFILE = "buddymojo_guest_profile_v1";
+        const QUIZ_QUESTION_COUNT = 10;
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyB6ddhbgcV0aUgezkJVr61XMrJkcFWYzxI",
+            authDomain: "project-245615336743.firebaseapp.com",
+            databaseURL: FIREBASE_BASE_URL,
+            projectId: "project-245615336743",
+            storageBucket: "project-245615336743.firebasestorage.app",
+            messagingSenderId: "245615336743",
+            appId: "1:245615336743:web:5f1b46b5a74668a2ac5d02"
+        };
+        let auth = null;
+        let database = null;
+        let currentUser = null;
+
+        // 範例測驗資料
+        const DEMO_QUIZ_ID = "demo_quiz_2026";
+        const DEMO_QUIZ_DATA = {
+            creatorName: "小希",
+            createdAt: Date.now(),
+            questions: [
+                { q: "我最喜歡喝哪一種飲料？", opts: ["珍珠奶茶 🧋", "冰美式咖啡 ☕", "手搖水果茶 🍹", "冰開水就好 💧"], answer: 0 },
+                { q: "放假的時候我最喜歡做什麼？", opts: ["在家追劇耍廢 📺", "出門吃美食逛街 🛍️", "睡到自然醒 😴", "運動或去戶外 ⛰️"], answer: 2 },
+                { q: "我最怕哪一種動物或昆蟲？", opts: ["蟑螂 🪳", "蜘蛛 🕷️", "蛇 🐍", "大狗狗 🐕"], answer: 0 },
+                { q: "如果中了樂透頭獎，我會先做什麼？", opts: ["環遊世界 ✈️", "買房買車 🏠", "直接辭職躺平 🛋️", "存起來領利息 💰"], answer: 2 },
+                { q: "吃火鍋時，我絕對不能少了什麼？", opts: ["沙茶醬+蛋 🥚", "王子麵/科學麵 🍜", "芋頭 🍠", "滿滿的肉片 🥩"], answer: 3 },
+                { q: "我的手機電量剩多少會開始焦慮？", opts: ["50% 就焦慮 ⚡", "20% 跳紅字 📱", "10% 以下才找線 🪫", "完全不焦慮 😎"], answer: 1 },
+                { q: "如果可以有一種超能力，我會選？", opts: ["瞬間移動 🚀", "讀心術 🔮", "隱形術 👻", "時間暫停 ⏳"], answer: 0 },
+                { q: "我平常是什麼類型的作息？", opts: ["早睡早起乖寶寶 🌅", "超級夜貓子 🦉", "想睡就睡隨緣派 🛌", "熬夜但早起苦命人 😵"], answer: 1 },
+                { q: "去 KTV 唱歌時，我是哪種人？", opts: ["麥霸唱到底 🎤", "認真吃牛肉麵 🍲", "負責拍手搖鈴 🥁", "都在旁邊滑手機 📲"], answer: 0 },
+                { q: "我回訊息的速度通常是？", opts: ["秒讀秒回 ⚡", "有空就回 ⏱️", "意念回覆常忘記 🫠", "看交情決定 😏"], answer: 2 }
+            ]
+        };
+
+        // 應用程式狀態
+        let state = {
+            creatorName: "",
+            selectedQuestions: [], // [{q, opts, answer}]
+            currentQuizId: null,
+            activeQuizData: null,  // 正在遊玩或查看的測驗資料
+            friendName: "",
+            playIndex: 0,
+            playScore: 0,
+            isPlayingLocked: false,
+            isCreating: false,
+            usingOfflineMode: false
+        };
+
+        function initializeFirebase() {
+            if (!window.firebase) {
+                updateAccountStatus(null, "登入服務目前無法載入；仍可使用訪客模式。");
+                return;
+            }
+            try {
+                const app = firebase.apps.find(existing => existing.name === "buddyQuiz") ||
+                    firebase.initializeApp(FIREBASE_CONFIG, "buddyQuiz");
+                auth = app.auth();
+                database = app.database();
+                auth.onAuthStateChanged(async user => {
+                    currentUser = user;
+                    await refreshMyRecords();
+                }, error => {
+                    console.error("Firebase 登入狀態讀取失敗：", error);
+                    updateAccountStatus(null, "無法確認登入狀態；目前以訪客模式使用。");
+                });
+            } catch (error) {
+                console.error("Firebase 初始化失敗：", error);
+                updateAccountStatus(null, "登入或雲端保存暫時無法使用；仍可使用訪客模式。");
+            }
+        }
+
+        function updateAccountStatus(user, hint) {
+            const status = document.getElementById("accountStatus");
+            const accountHint = document.getElementById("accountHint");
+            const loginLink = document.getElementById("loginLink");
+            status.textContent = user
+                ? `已登入：${user.displayName || user.email || "Raingod 帳號"}`
+                : "訪客模式：可以直接建立或參加測驗";
+            accountHint.textContent = hint || (user
+                ? "你的測驗與個人成績會保存到帳號；每份測驗的排行榜對所有人公開。"
+                : "訪客的個人清單保存在此裝置；測驗排行榜會公開給所有參加者查看。");
+            loginLink.classList.toggle("hidden", !!user);
+        }
+
+        function readGuestProfile() {
+            try {
+                const profile = JSON.parse(localStorage.getItem(LOCAL_STORAGE_PROFILE) || '{"quizzes":{},"results":{}}');
+                return profile && typeof profile === "object"
+                    ? { quizzes: profile.quizzes || {}, results: profile.results || {} }
+                    : { quizzes: {}, results: {} };
+            } catch (error) {
+                console.error("讀取訪客資料失敗：", error);
+                return { quizzes: {}, results: {} };
+            }
+        }
+
+        async function refreshMyRecords() {
+            const recordsBox = document.getElementById("myRecords");
+            const list = document.getElementById("myRecordsList");
+            recordsBox.classList.remove("hidden");
+            list.replaceChildren();
+
+            if (currentUser && database) {
+                updateAccountStatus(currentUser);
+                try {
+                    const snapshot = await database.ref(`buddymojo_users/${currentUser.uid}`).once("value");
+                    renderMyRecords(snapshot.val() || {});
+                } catch (error) {
+                    console.error("讀取帳號測驗資料失敗：", error);
+                    list.textContent = "帳號資料讀取失敗，請稍後再試。";
+                }
+                return;
+            }
+            updateAccountStatus(null);
+            renderMyRecords(readGuestProfile());
+        }
+
+        function renderMyRecords(data) {
+            const list = document.getElementById("myRecordsList");
+            list.replaceChildren();
+            const quizzes = Object.entries(data.quizzes || {});
+            const results = Object.entries(data.results || {});
+            if (!quizzes.length && !results.length) {
+                list.textContent = currentUser ? "完成測驗後，這裡會列出你的紀錄。" : "訪客尚無個人紀錄。";
+                return;
+            }
+
+            quizzes.slice(-5).reverse().forEach(([quizId, quiz]) => {
+                const link = document.createElement("a");
+                link.href = `${window.location.pathname}?quiz=${encodeURIComponent(quizId)}`;
+                link.className = "block rounded-xl bg-purple-50 px-3 py-2 font-bold text-purple-700 hover:bg-purple-100";
+                link.textContent = `我的測驗：${quiz.creatorName || "好友"} · ${quiz.questions ? quiz.questions.length : 10} 題`;
+                list.appendChild(link);
+            });
+            results.slice(-5).reverse().forEach(([, result]) => {
+                const item = document.createElement("p");
+                item.className = "rounded-xl bg-gray-50 px-3 py-2 text-gray-600";
+                item.textContent = `作答成績：${result.score} / ${result.total} · ${result.creatorName || "好友"} 的測驗`;
+                list.appendChild(item);
+            });
+        }
+
+        async function saveAccountRecord(collection, recordId, value) {
+            if (!currentUser || !database) return false;
+            await database.ref(`buddymojo_users/${currentUser.uid}/${collection}/${recordId}`).set(value);
+            return true;
+        }
+
+        function saveGuestRecord(collection, recordId, value) {
+            const profile = readGuestProfile();
+            if (!profile[collection]) profile[collection] = {};
+            profile[collection][recordId] = value;
+            try {
+                localStorage.setItem(LOCAL_STORAGE_PROFILE, JSON.stringify(profile));
+                renderMyRecords(profile);
+                return true;
+            } catch (error) {
+                console.error("儲存訪客資料失敗：", error);
+                showToast("本機儲存失敗，請確認瀏覽器儲存空間設定。", "error");
+                return false;
+            }
+        }
+
+        // 建立雨神 SVG（靜態、不會動）
+        (function drawRaingod() {
+            const NS = "http://www.w3.org/2000/svg";
+            function el(tag, attrs) {
+                const node = document.createElementNS(NS, tag);
+                for (const key in attrs) node.setAttribute(key, attrs[key]);
+                return node;
+            }
+
+            const svg = el("svg", {
+                viewBox: "0 0 400 300",
+                width: "190",
+                height: "143",
+                style: "display:block;margin:auto;filter:drop-shadow(0 6px 10px rgba(30,58,95,.15));"
+            });
+            const monster = {
+                fill: "#24ed32",
+                stroke: "#000",
+                "stroke-width": "1.1",
+                "stroke-linejoin": "round",
+                "stroke-linecap": "round"
+            };
+            svg.appendChild(el("path", {
+                ...monster,
+                d: "M 105,219 Q 99,207 101,186 L 104,136 Q 104,122 118,106 L 157,71 L 186,48 Q 194,41 202,47 Q 210,52 201,61 L 164,94 Q 145,110 136,124 Q 130,135 130,149 L 129,190 Z"
+            }));
+            [
+                "M 115,238 C 108,247 106,259 110,268 C 115,278 126,279 132,266 L 139,245 Z",
+                "M 145,250 C 139,262 141,276 150,283 C 158,288 167,280 169,265 L 168,248 Z",
+                "M 180,251 C 174,264 179,278 188,283 C 198,287 204,275 203,259 L 199,246 Z",
+                "M 211,243 C 205,255 205,268 213,277 C 222,284 233,274 234,259 L 230,238 Z"
+            ].forEach(d => svg.appendChild(el("path", { ...monster, d })));
+            svg.appendChild(el("ellipse", {
+                ...monster, cx: "170", cy: "221", rx: "67", ry: "44", transform: "rotate(-5 170 221)"
+            }));
+            svg.appendChild(el("path", { ...monster, d: "M 207,137 L 214,91 L 233,125 Z" }));
+            svg.appendChild(el("path", { ...monster, d: "M 250,124 L 278,92 L 282,140 Z" }));
+            svg.appendChild(el("circle", { ...monster, cx: "241.5", cy: "177", r: "55" }));
+            svg.appendChild(el("circle", { cx: "251.5", cy: "168.5", r: "6", fill: "#000" }));
+            svg.appendChild(el("path", {
+                d: "M 247,194 L 257,201 L 264,195 L 273,201 L 280,195 L 286,199",
+                fill: "none", stroke: "#000", "stroke-width": "1.1", "stroke-linecap": "round", "stroke-linejoin": "round"
+            }));
+            document.getElementById("raingodDecoration").appendChild(svg);
+        })();
+
+        // ==================== 工具函式 ====================
+
+        function showToast(msg, type = "success") {
+            const toast = document.getElementById("toast");
+            const content = document.getElementById("toastContent");
+            const icon = document.getElementById("toastIcon");
+            const text = document.getElementById("toastText");
+
+            text.textContent = msg;
+            if (type === "success") {
+                content.className = "px-5 py-3 rounded-full shadow-xl text-white font-bold text-sm flex items-center gap-2 bg-emerald-500";
+                icon.className = "fa-solid fa-circle-check";
+            } else if (type === "error") {
+                content.className = "px-5 py-3 rounded-full shadow-xl text-white font-bold text-sm flex items-center gap-2 bg-rose-500";
+                icon.className = "fa-solid fa-circle-exclamation";
+            } else {
+                content.className = "px-5 py-3 rounded-full shadow-xl text-white font-bold text-sm flex items-center gap-2 bg-purple-600";
+                icon.className = "fa-solid fa-circle-info";
+            }
+
+            toast.classList.remove("hidden");
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 2600);
+        }
+
+        function setLoading(show, text = "資料處理中...") {
+            const overlay = document.getElementById("loadingOverlay");
+            document.getElementById("loadingText").textContent = text;
+            overlay.classList.toggle("hidden", !show);
+        }
+
+        function enableOfflineBadge() {
+            state.usingOfflineMode = true;
+            document.getElementById("offlineBadge").classList.remove("hidden");
+        }
+
+        function copyTextToClipboard(text) {
+            const textarea = document.createElement("textarea");
+            textarea.value = text;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand("copy");
+                showToast("已複製到剪貼簿！", "success");
+            } catch (e) {
+                showToast("複製失敗，請手動選取複製", "error");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function navigateTo(viewName) {
+            const views = ["home", "create", "share", "play-intro", "play-quiz", "result"];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) {
+                    el.classList.add("hidden");
+                    el.classList.remove("animate-view");
+                }
+            });
+            const target = document.getElementById(`view-${viewName}`);
+            if (target) {
+                target.classList.remove("hidden");
+                void target.offsetWidth; // 觸發重繪重新播放動畫
+                target.classList.add("animate-view");
+            }
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        // ==================== Firebase API 與 localStorage 備援 ====================
+
+        function getLocalMap(key) {
+            try {
+                return JSON.parse(localStorage.getItem(key) || "{}");
+            } catch {
+                return {};
+            }
+        }
+
+        function saveLocalMap(key, obj) {
+            try {
+                localStorage.setItem(key, JSON.stringify(obj));
+            } catch {}
+        }
+
+        async function apiCreateQuiz(quizData) {
+            // 嘗試 POST 到 Firebase
+            try {
+                const res = await fetch(`${FIREBASE_BASE_URL}/quizzes.json`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(quizData)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (!data || !data.name) throw new Error("No quizId returned");
+                return data.name;
+            } catch (err) {
+                console.warn("Firebase POST /quizzes 失敗，切換至 localStorage:", err);
+                enableOfflineBadge();
+                const localId = "local_" + Math.random().toString(36).substring(2, 9);
+                const quizzes = getLocalMap(LOCAL_STORAGE_QUIZZES);
+                quizzes[localId] = quizData;
+                saveLocalMap(LOCAL_STORAGE_QUIZZES, quizzes);
+                return localId;
+            }
+        }
+
+        async function apiGetQuiz(quizId) {
+            if (quizId === DEMO_QUIZ_ID) return DEMO_QUIZ_DATA;
+
+            // 若是 local_ 開頭直接讀本地
+            if (quizId.startsWith("local_")) {
+                const quizzes = getLocalMap(LOCAL_STORAGE_QUIZZES);
+                return quizzes[quizId] || null;
+            }
+
+            try {
+                const res = await fetch(`${FIREBASE_BASE_URL}/quizzes/${encodeURIComponent(quizId)}.json`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (data) return data;
+            } catch (err) {
+                console.warn("Firebase GET /quizzes 失敗，嘗試本地讀取:", err);
+                enableOfflineBadge();
+            }
+
+            const quizzes = getLocalMap(LOCAL_STORAGE_QUIZZES);
+            return quizzes[quizId] || null;
+        }
+
+        async function apiSaveResult(quizId, resultData) {
+            if (quizId === DEMO_QUIZ_ID || quizId.startsWith("local_")) {
+                const allResults = getLocalMap(LOCAL_STORAGE_RESULTS);
+                if (!allResults[quizId]) allResults[quizId] = {};
+                const rId = "r_" + Date.now() + "_" + Math.random().toString(36).substring(2, 5);
+                allResults[quizId][rId] = resultData;
+                saveLocalMap(LOCAL_STORAGE_RESULTS, allResults);
+                return true;
+            }
+
+            try {
+                const res = await fetch(`${FIREBASE_BASE_URL}/results/${encodeURIComponent(quizId)}.json`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(resultData)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return true;
+            } catch (err) {
+                console.warn("Firebase POST /results 失敗，改存本地:", err);
+                enableOfflineBadge();
+                const allResults = getLocalMap(LOCAL_STORAGE_RESULTS);
+                if (!allResults[quizId]) allResults[quizId] = {};
+                const rId = "r_" + Date.now();
+                allResults[quizId][rId] = resultData;
+                saveLocalMap(LOCAL_STORAGE_RESULTS, allResults);
+                return false;
+            }
+        }
+
+        async function apiGetResults(quizId) {
+            let resultsList = [];
+
+            if (quizId === DEMO_QUIZ_ID) {
+                resultsList = [
+                    { friendName: "阿傑", score: 10, total: 10, createdAt: Date.now() - 3600000 },
+                    { friendName: "美美", score: 8, total: 10, createdAt: Date.now() - 7200000 },
+                    { friendName: "大華", score: 4, total: 10, createdAt: Date.now() - 10800000 }
+                ];
+                const localMap = getLocalMap(LOCAL_STORAGE_RESULTS)[quizId] || {};
+                resultsList = resultsList.concat(Object.values(localMap));
+            } else if (quizId.startsWith("local_")) {
+                const localMap = getLocalMap(LOCAL_STORAGE_RESULTS)[quizId] || {};
+                resultsList = Object.values(localMap);
+            } else {
+                try {
+                    const res = await fetch(`${FIREBASE_BASE_URL}/results/${encodeURIComponent(quizId)}.json`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    if (data) resultsList = Object.values(data);
+                } catch (err) {
+                    console.warn("Firebase GET /results 失敗，讀取本地:", err);
+                    enableOfflineBadge();
+                    const localMap = getLocalMap(LOCAL_STORAGE_RESULTS)[quizId] || {};
+                    resultsList = Object.values(localMap);
+                }
+            }
+
+            // 依分數由高到低排序，同分則依時間較早者優先
+            return resultsList.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return (a.createdAt || 0) - (b.createdAt || 0);
+            });
+        }
+
+        // ==================== 1. 首頁邏輯 ====================
+
+        function startCreateQuiz() {
+            const name = document.getElementById("creatorNameInput").value.trim();
+            if (!name) {
+                showToast("請先輸入你的名字喔！", "error");
+                document.getElementById("creatorNameInput").focus();
+                return;
+            }
+            state.creatorName = name;
+            state.isCreating = false;
+            document.getElementById("createQuizButton").disabled = false;
+            state.selectedQuestions = DEMO_QUIZ_DATA.questions.slice(0, QUIZ_QUESTION_COUNT).map(question => ({
+                q: question.q,
+                opts: [...question.opts],
+                answer: question.answer
+            }));
+            renderCreateView();
+            navigateTo("create");
+        }
+
+        async function joinQuizByCode() {
+            const code = document.getElementById("joinCodeInput").value.trim();
+            if (!code) {
+                showToast("請輸入朋友的測驗代碼", "error");
+                return;
+            }
+            await loadQuizToPlay(code);
+        }
+
+        async function startDemoQuiz() {
+            await loadQuizToPlay(DEMO_QUIZ_ID);
+        }
+
+        // ==================== 2. 建立測驗邏輯 ====================
+
+        function renderCreateView() {
+            const list = document.getElementById("questionEditorList");
+            list.replaceChildren();
+
+            state.selectedQuestions.forEach((question, questionIndex) => {
+                const card = document.createElement("article");
+                card.className = "rounded-2xl border border-purple-100 bg-white p-4 shadow-sm";
+
+                const heading = document.createElement("h3");
+                heading.className = "mb-3 font-black text-purple-800";
+                heading.textContent = `第 ${questionIndex + 1} 題`;
+
+                const questionLabel = document.createElement("label");
+                questionLabel.className = "mb-1 block text-xs font-bold text-gray-500";
+                questionLabel.htmlFor = `question-text-${questionIndex}`;
+                questionLabel.textContent = "題目";
+
+                const questionInput = document.createElement("input");
+                questionInput.id = questionLabel.htmlFor;
+                questionInput.type = "text";
+                questionInput.maxLength = 120;
+                questionInput.value = question.q;
+                questionInput.className = "mb-4 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-purple-500";
+                questionInput.addEventListener("input", () => {
+                    question.q = questionInput.value;
+                });
+
+                const optionCountRow = document.createElement("div");
+                optionCountRow.className = "mb-3 flex items-center justify-between gap-3";
+                const countLabel = document.createElement("label");
+                countLabel.className = "text-xs font-bold text-gray-600";
+                countLabel.htmlFor = `option-count-${questionIndex}`;
+                countLabel.textContent = "選項數量（至少 2）";
+
+                const countInput = document.createElement("input");
+                countInput.id = countLabel.htmlFor;
+                countInput.type = "number";
+                countInput.min = "2";
+                countInput.step = "1";
+                countInput.value = String(question.opts.length);
+                countInput.className = "w-24 rounded-lg border border-gray-200 px-2 py-1.5 text-center text-sm outline-none focus:border-purple-500";
+                countInput.addEventListener("change", () => {
+                    const nextCount = Number(countInput.value);
+                    if (!Number.isInteger(nextCount) || nextCount < 2) {
+                        countInput.value = String(question.opts.length);
+                        showToast("每題至少需要 2 個選項。", "error");
+                        return;
+                    }
+                    if (nextCount > question.opts.length) {
+                        for (let index = question.opts.length; index < nextCount; index++) {
+                            question.opts.push(`新選項 ${index + 1}`);
+                        }
+                    } else if (nextCount < question.opts.length) {
+                        question.opts.length = nextCount;
+                        if (question.answer >= nextCount) question.answer = nextCount - 1;
+                    }
+                    countInput.value = String(question.opts.length);
+                    renderQuestionOptions(questionIndex, optionsList);
+                });
+                optionCountRow.append(countLabel, countInput);
+
+                const optionsList = document.createElement("div");
+                optionsList.className = "space-y-2";
+                renderQuestionOptions(questionIndex, optionsList);
+
+                card.append(heading, questionLabel, questionInput, optionCountRow, optionsList);
+                list.appendChild(card);
+            });
+        }
+
+        function renderQuestionOptions(questionIndex, container) {
+            const question = state.selectedQuestions[questionIndex];
+            container.replaceChildren();
+            question.opts.forEach((option, optionIndex) => {
+                const row = document.createElement("div");
+                row.className = "flex items-center gap-2";
+
+                const answerLabel = document.createElement("label");
+                answerLabel.className = "flex shrink-0 items-center gap-1 text-xs text-gray-600";
+                const answerInput = document.createElement("input");
+                answerInput.type = "radio";
+                answerInput.name = `correct-answer-${questionIndex}`;
+                answerInput.checked = question.answer === optionIndex;
+                answerInput.setAttribute("aria-label", `第 ${questionIndex + 1} 題正確答案：選項 ${optionIndex + 1}`);
+                answerInput.addEventListener("change", () => {
+                    question.answer = optionIndex;
+                });
+                const answerText = document.createElement("span");
+                answerText.textContent = "答案";
+                answerLabel.append(answerInput, answerText);
+
+                const optionInput = document.createElement("input");
+                optionInput.type = "text";
+                optionInput.maxLength = 100;
+                optionInput.value = option;
+                optionInput.setAttribute("aria-label", `第 ${questionIndex + 1} 題選項 ${optionIndex + 1}`);
+                optionInput.className = "min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-purple-500";
+                optionInput.addEventListener("input", () => {
+                    question.opts[optionIndex] = optionInput.value;
+                });
+                row.append(answerLabel, optionInput);
+                container.appendChild(row);
+            });
+        }
+
+        async function finishAndSaveQuiz() {
+            if (state.isCreating) return;
+            if (state.selectedQuestions.length !== QUIZ_QUESTION_COUNT) {
+                showToast(`測驗必須剛好有 ${QUIZ_QUESTION_COUNT} 題。`, "error");
+                return;
+            }
+            for (let index = 0; index < state.selectedQuestions.length; index++) {
+                const question = state.selectedQuestions[index];
+                if (!question.q.trim()) {
+                    showToast(`請填寫第 ${index + 1} 題題目。`, "error");
+                    document.getElementById(`question-text-${index}`).focus();
+                    return;
+                }
+                if (question.opts.length < 2 || question.opts.some(option => !option.trim())) {
+                    showToast(`請填滿第 ${index + 1} 題的所有選項（至少 2 個）。`, "error");
+                    return;
+                }
+                if (!Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.opts.length) {
+                    showToast(`請選擇第 ${index + 1} 題的正確答案。`, "error");
+                    return;
+                }
+            }
+
+            state.isCreating = true;
+            document.getElementById("createQuizButton").disabled = true;
+            setLoading(true, "正在產生專屬測驗連結...");
+            const quizData = {
+                creatorName: state.creatorName,
+                questions: state.selectedQuestions.map(question => ({
+                    q: question.q.trim(),
+                    opts: question.opts.map(option => option.trim()),
+                    answer: question.answer
+                })),
+                createdAt: Date.now()
+            };
+            const quizId = await apiCreateQuiz(quizData);
+            state.currentQuizId = quizId;
+            state.activeQuizData = quizData;
+            let profileSaved = false;
+            try {
+                profileSaved = currentUser
+                    ? await saveAccountRecord("quizzes", quizId, quizData)
+                    : saveGuestRecord("quizzes", quizId, quizData);
+                if (currentUser && profileSaved) await refreshMyRecords();
+            } catch (error) {
+                console.error("保存測驗至帳號失敗：", error);
+            }
+
+            // 產生分享連結
+            const urlObj = new URL(window.location.href);
+            urlObj.searchParams.set("quiz", quizId);
+            const shareUrl = urlObj.toString();
+
+            document.getElementById("shareQuizCode").textContent = quizId;
+            document.getElementById("shareQuizUrl").value = shareUrl;
+
+            setLoading(false);
+            state.isCreating = false;
+            navigateTo("share");
+            showToast(profileSaved ? "測驗已建立並保存到你的紀錄！" : "測驗已建立，但個人清單保存失敗。", profileSaved ? "success" : "error");
+        }
+
+        // ==================== 3. 分享頁邏輯 ====================
+
+        function copyShareCode() {
+            copyTextToClipboard(state.currentQuizId || "");
+        }
+
+        function copyShareUrl() {
+            const url = document.getElementById("shareQuizUrl").value;
+            copyTextToClipboard(url);
+        }
+
+        function copyCurrentQuizLink() {
+            if (!state.currentQuizId) return;
+            const urlObj = new URL(window.location.href);
+            urlObj.searchParams.set("quiz", state.currentQuizId);
+            copyTextToClipboard(urlObj.toString());
+        }
+
+        function simulateFriendPlay() {
+            if (!state.currentQuizId) return;
+            loadQuizToPlay(state.currentQuizId);
+        }
+
+        // ==================== 4. 好友作答邏輯 ====================
+
+        async function loadQuizToPlay(quizId) {
+            setLoading(true, "正在載入測驗題目...");
+            const quizData = await apiGetQuiz(quizId);
+            setLoading(false);
+
+            if (!quizData || !quizData.questions || quizData.questions.length === 0) {
+                showToast("找不到這個測驗，請確認代碼是否正確", "error");
+                navigateTo("home");
+                return;
+            }
+
+            state.currentQuizId = quizId;
+            state.activeQuizData = quizData;
+            document.getElementById("playCreatorName").textContent = quizData.creatorName;
+            document.getElementById("playTotalQuestions").textContent = quizData.questions.length;
+            document.getElementById("friendNameInput").value = "";
+            navigateTo("play-intro");
+        }
+
+        function startPlayingQuiz() {
+            const name = document.getElementById("friendNameInput").value.trim();
+            if (!name) {
+                showToast("請輸入你的暱稱再開始喔！", "error");
+                document.getElementById("friendNameInput").focus();
+                return;
+            }
+            state.friendName = name;
+            state.playIndex = 0;
+            state.playScore = 0;
+            state.isPlayingLocked = false;
+            document.getElementById("playingCreatorLabel").textContent = state.activeQuizData.creatorName;
+            renderPlayQuestion();
+            navigateTo("play-quiz");
+        }
+
+        function renderPlayQuestion() {
+            const questions = state.activeQuizData.questions;
+            const total = questions.length;
+            const idx = state.playIndex;
+            const qObj = questions[idx];
+
+            document.getElementById("playProgressCurrent").textContent = idx + 1;
+            document.getElementById("playProgressTotal").textContent = total;
+            document.getElementById("playProgressBar").style.width = `${((idx + 1) / total) * 100}%`;
+            document.getElementById("playQuestionText").textContent = qObj.q;
+
+            const feedback = document.getElementById("playFeedback");
+            feedback.classList.add("hidden");
+
+            const grid = document.getElementById("playOptionsGrid");
+            grid.innerHTML = "";
+            qObj.opts.forEach((optText, optIdx) => {
+                const btn = document.createElement("button");
+                btn.id = `play-opt-${optIdx}`;
+                btn.className = "btn-bounce p-4 rounded-2xl border-2 border-gray-100 bg-white text-gray-800 font-bold text-base shadow-sm transition-all text-left flex items-center justify-between hover:border-purple-400";
+                const label = document.createElement("span");
+                label.textContent = optText;
+                const icon = document.createElement("span");
+                icon.className = "opt-icon";
+                btn.append(label, icon);
+                btn.onclick = () => submitAnswer(optIdx);
+                grid.appendChild(btn);
+            });
+            state.isPlayingLocked = false;
+        }
+
+        async function submitAnswer(selectedIdx) {
+            if (state.isPlayingLocked) return;
+            state.isPlayingLocked = true;
+
+            const qObj = state.activeQuizData.questions[state.playIndex];
+            const correctIdx = qObj.answer;
+            const isCorrect = selectedIdx === correctIdx;
+
+            if (isCorrect) state.playScore++;
+
+            // 視覺回饋
+            const selectedBtn = document.getElementById(`play-opt-${selectedIdx}`);
+            const correctBtn = document.getElementById(`play-opt-${correctIdx}`);
+            const feedback = document.getElementById("playFeedback");
+
+            if (isCorrect) {
+                selectedBtn.className = "p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-base shadow-sm text-left flex items-center justify-between";
+                selectedBtn.querySelector(".opt-icon").innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500 text-xl"></i>`;
+                feedback.className = "mt-5 p-3 rounded-2xl text-center font-bold text-sm bg-emerald-100 text-emerald-700";
+                feedback.textContent = "太強啦！完全猜對了！🎉";
+            } else {
+                selectedBtn.className = "p-4 rounded-2xl border-2 border-rose-500 bg-rose-50 text-rose-800 font-bold text-base shadow-sm text-left flex items-center justify-between";
+                selectedBtn.querySelector(".opt-icon").innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-500 text-xl"></i>`;
+                
+                correctBtn.className = "p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-base shadow-sm text-left flex items-center justify-between";
+                correctBtn.querySelector(".opt-icon").innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500 text-xl"></i>`;
+
+                feedback.className = "mt-5 p-3 rounded-2xl text-center font-bold text-sm bg-rose-100 text-rose-700";
+                feedback.textContent = `答錯囉！正確答案是「${qObj.opts[correctIdx]}」`;
+            }
+            feedback.classList.remove("hidden");
+
+            // 1.1秒後進入下一題或顯示結果
+            setTimeout(async () => {
+                if (state.playIndex + 1 < state.activeQuizData.questions.length) {
+                    state.playIndex++;
+                    renderPlayQuestion();
+                } else {
+                    await finishPlayAndShowResult();
+                }
+            }, 1100);
+        }
+
+        // ==================== 5. 結果與排行榜邏輯 ====================
+
+        function getCommentByPercent(pct) {
+            if (pct === 100) return { emoji: "👑", text: "天作之合！你們根本是彼此肚子裡的蛔蟲！" };
+            if (pct >= 80) return { emoji: "🔥", text: "靈魂伴侶等級！這份默契無人能敵！" };
+            if (pct >= 60) return { emoji: "😊", text: "很不錯喔！算是有真感情的好朋友！" };
+            if (pct >= 40) return { emoji: "🤔", text: "普普通通，最近是不是太少出來吃飯了？" };
+            return { emoji: "😅", text: "哇哈哈！看來你們還需要多聊聊天喔！" };
+        }
+
+        async function finishPlayAndShowResult() {
+            const total = state.activeQuizData.questions.length;
+            const score = state.playScore;
+            const percent = Math.round((score / total) * 100);
+            const commentObj = getCommentByPercent(percent);
+            const resultId = `r_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            const resultData = {
+                friendName: state.friendName,
+                score,
+                total,
+                creatorName: state.activeQuizData.creatorName,
+                createdAt: Date.now()
+            };
+
+            setLoading(true, "正在儲存你的默契成績...");
+            const publicScoreSaved = await apiSaveResult(state.currentQuizId, resultData);
+            let profileSaved = false;
+            try {
+                profileSaved = currentUser
+                    ? await saveAccountRecord("results", resultId, { ...resultData, quizId: state.currentQuizId })
+                    : saveGuestRecord("results", resultId, { ...resultData, quizId: state.currentQuizId });
+                if (currentUser && profileSaved) await refreshMyRecords();
+            } catch (error) {
+                console.error("保存成績至帳號失敗：", error);
+            }
+            setLoading(false);
+
+            // 填入個人成績卡
+            document.getElementById("personalScoreCard").classList.remove("hidden");
+            document.getElementById("resultEmoji").textContent = commentObj.emoji;
+            document.getElementById("resultFriendName").textContent = state.friendName;
+            document.getElementById("resultCreatorName").textContent = state.activeQuizData.creatorName;
+            document.getElementById("resultPercent").textContent = percent;
+            document.getElementById("resultScore").textContent = score;
+            document.getElementById("resultTotal").textContent = total;
+            document.getElementById("resultComment").textContent = commentObj.text;
+
+            navigateTo("result");
+            await refreshLeaderboard();
+            if (!publicScoreSaved || !profileSaved) {
+                showToast("排行榜或個人紀錄保存未完成；請檢查網路後重試。", "error");
+            }
+        }
+
+        async function goToLeaderboard(quizId) {
+            state.currentQuizId = quizId;
+            document.getElementById("personalScoreCard").classList.add("hidden");
+            navigateTo("result");
+            await refreshLeaderboard();
+        }
+
+        async function refreshLeaderboard() {
+            const listEl = document.getElementById("leaderboardList");
+            listEl.innerHTML = `<div class="text-center text-gray-400 text-sm py-6"><i class="fa-solid fa-spinner fa-spin mr-1"></i>載入排行榜中...</div>`;
+            
+            const results = await apiGetResults(state.currentQuizId);
+            if (!results || results.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center bg-gray-50 rounded-2xl py-8 px-4 border border-dashed border-gray-200">
+                        <div class="text-3xl mb-2">📭</div>
+                        <p class="text-gray-500 text-sm font-bold">目前還沒有好友來挑戰喔！</p>
+                        <p class="text-gray-400 text-xs mt-1">快把連結分享給大家吧</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = "";
+            results.forEach((item, idx) => {
+                const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `<span class="text-gray-400 font-bold text-sm w-6 text-center">${idx + 1}</span>`;
+                const rowBg = idx === 0 ? "bg-amber-50 border-amber-200" : idx === 1 ? "bg-gray-50 border-gray-200" : idx === 2 ? "bg-orange-50/70 border-orange-200" : "bg-white border-gray-100";
+                
+                const pct = item.total ? Math.round((item.score / item.total) * 100) : 0;
+
+                const div = document.createElement("div");
+                div.className = `flex items-center justify-between p-3.5 rounded-2xl border ${rowBg} shadow-sm`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="text-xl flex items-center justify-center w-7 shrink-0">${medal}</div>
+                        <div class="min-w-0">
+                            <p class="font-bold text-gray-800 truncate">${escapeHtml(item.friendName || "匿名好友")}</p>
+                            <p class="text-xs text-gray-400">默契度 ${pct}%</p>
+                        </div>
+                    </div>
+                    <div class="shrink-0 bg-purple-100 text-purple-700 font-black px-3 py-1 rounded-xl text-sm">
+                        ${item.score} / ${item.total}
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, s => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[s]));
+        }
+
+        // ==================== 初始化偵測網址參數 ====================
+        window.addEventListener("DOMContentLoaded", () => {
+            initializeFirebase();
+            const params = new URLSearchParams(window.location.search);
+            const quizId = params.get("quiz");
+            if (quizId) {
+                loadQuizToPlay(quizId);
+            } else {
+                navigateTo("home");
+            }
+        });
+    </script>
+</body>
+</html>
