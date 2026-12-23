@@ -933,6 +933,12 @@
 
     // --- 自動加載資源 ---
     async function loadResources() {
+        if (document.readyState === 'loading') {
+            await new Promise(resolve => {
+                document.addEventListener('DOMContentLoaded', resolve, { once: true });
+            });
+        }
+
         const resources = [
             { type: 'js', url: "https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js" },
             { type: 'js', url: "https://www.gstatic.com/firebasejs/9.1.3/firebase-auth-compat.js" },
@@ -940,6 +946,13 @@
             { type: 'css', url: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" }
         ];
         for (const res of resources) {
+            const firebaseSdkLoaded = res.type === 'js' && (
+                (res.url.includes('firebase-app-compat') && !!window.firebase) ||
+                (res.url.includes('firebase-auth-compat') && !!(window.firebase && window.firebase.auth)) ||
+                (res.url.includes('firebase-database-compat') && !!(window.firebase && window.firebase.database))
+            );
+            if (firebaseSdkLoaded) continue;
+
             await new Promise((resolve, reject) => {
                 let el = res.type === 'js' ? document.createElement('script') : document.createElement('link');
                 if (res.type === 'js') el.src = res.url;
