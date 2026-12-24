@@ -822,13 +822,6 @@ window.__FB = { db, ref, set, onValue, onDisconnect, serverTimestamp, remove, ru
   }
 
   function saveGame(silent){
-    const user = firebase.auth && firebase.auth().currentUser;
-    const google = user && Array.isArray(user.providerData) &&
-      user.providerData.some(provider => provider && provider.providerId === 'google.com');
-    if (!google) {
-      if (!silent && typeof window.raingodGoToLoginPage === 'function') window.raingodGoToLoginPage();
-      return;
-    }
     if (!__saveEnabled) {
       try {
         const existing = localStorage.getItem(SAVE_KEY);
@@ -900,7 +893,8 @@ window.__FB = { db, ref, set, onValue, onDisconnect, serverTimestamp, remove, ru
         try { const extra = HOOKS.onSave[i](); if (extra && typeof extra === 'object') Object.assign(data, extra); } catch(err) { console.error('onSave error', err); }
       }
       const raw = JSON.stringify(data);
-      // Google 登入後只透過雲端存檔保存，不寫入訪客本機存檔。
+      localStorage.setItem(SAVE_KEY, raw);
+      try { localStorage.setItem(SAVE_KEY_GENERIC, raw); } catch (e) {}
       if (typeof window.raingodSave === 'function') {
         try {
           window.raingodSave('steal_egg_v17', data).catch(err => console.warn('[saveGame] 雲端寫入失敗', err));
@@ -3058,7 +3052,16 @@ window.__FB = { db, ref, set, onValue, onDisconnect, serverTimestamp, remove, ru
         const cloud = await loadStealEggCloud(user.uid);
         if (cloud && cloud.version === 17) data = cloud;
       }
-      // 未登入或非 Google 帳號不再使用本機存檔。
+      if (!data || data.version !== 17) {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw !== null) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.version === 17) data = parsed;
+            else invalidStoredSave = true;
+          }
+        } catch (e) { invalidStoredSave = true; }
+      }
       if (invalidStoredSave || (data && data.version !== 17)) {
         throw new Error('存檔格式無效，為避免覆蓋進度已停止載入');
       }
@@ -3112,7 +3115,7 @@ window.__FB = { db, ref, set, onValue, onDisconnect, serverTimestamp, remove, ru
       S.camera.y = S.player.y - 100;
       buildIndexUI(); updateUI(); checkStickUnlock();
       if (data && user) showToast('☁️ 已載入雲端存檔', '#3a6a8a', '#1a3a5a');
-      else if (data) showToast('💾 已載入 Google 雲端存檔', '#3a6a8a', '#1a3a5a');
+      else if (data) showToast('💾 已載入本機存檔', '#3a6a8a', '#1a3a5a');
       __saveEnabled = true;
       fireInitOnce();
       window.raingodMarkGameDataReady();
@@ -3174,8 +3177,8 @@ window.__FB = { db, ref, set, onValue, onDisconnect, serverTimestamp, remove, ru
 </script>
 <!-- ★ 造型外掛 -->
 <script type="module" src="stealeggs-characters.js"></script>
-<!-- ★ 萬聖節活動 -->
-<script type="module" src="stealeggs-halloween.js"></script>
+<!-- ★ 全年節慶活動 -->
+<script type="module" src="stealeggs-events.js"></script>
 <!-- 音效系統 -->
 <script src="stealeggs-sound.js"></script>
 </body>
