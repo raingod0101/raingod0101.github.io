@@ -3,11 +3,14 @@
     const v = new Date().getTime();
     const gameDataGatePages = new Set([
         'stealeggs.html',
+        '1test-stealeggs.html',
         'raingod-agent.html',
         'fireworks.html',
         'farm.html',
         'raingod-wars.html',
-        '2048snake.html'
+        '2048snake.html',
+        'bladeball.html',
+        'raingodbrawl.html'
     ]);
     const currentPage = (window.location.pathname || '').split('/').pop().toLowerCase();
     let gameDataGate = null;
@@ -42,9 +45,9 @@
                 opacity:.65;
             }
             #raingod-loading-monster {
-                position:absolute;left:0;bottom:35px;width:min(150px,64vw);height:auto;
+                position:absolute;left:0;bottom:35px;width:min(150px,64vw);height:auto;ㄋㄩㄥ
                 transform-origin:center bottom;will-change:left,transform;
-            }
+            }ㄥㄥㄨㄇㄩㄥㄇㄩㄥㄥㄥㄨㄇㄩㄥㄊㄩㄥㄊㄩㄥㄥㄥㄨㄇㄩㄥㄊㄩㄥㄎㄩㄥㄎㄩㄥㄥㄥㄨㄇㄩㄥㄊㄩㄥㄎㄩㄥㄋㄩㄥㄋㄩㄥㄥㄥㄨㄇㄩㄥㄊㄩㄥㄎㄩㄥㄋㄩㄥㄍㄩㄥㄍㄩㄇㄩㄥ
             #raingod-loading-monster svg {display:block;width:100%;height:auto;overflow:visible}
             .raingod-loading-creature {
                 fill:#24ed32;stroke:#000;stroke-width:1.1;
@@ -161,6 +164,15 @@
     const LOCK_ROOT = 'raingod_locks';
     const AUTH_BACKUP_ROOT = 'raingod_auth_backup';
     const DEVICE_REGISTRY_ROOT = 'raingod_device_registry';
+
+    function isGoogleUser(user) {
+        if (!user) return false;
+        if (Array.isArray(user.providerData)) {
+            return user.providerData.some(provider => provider && provider.providerId === 'google.com');
+        }
+        return false;
+    }
+    window.raingodIsGoogleUser = isGoogleUser;
 
     let RAINGOD_DB_WRITE_ENABLED = true;
     function canWriteRaingodDb() {
@@ -340,48 +352,21 @@
 
     function isCurrentUserAdmin() {
         const u = firebase.auth().currentUser;
-        if (!u || !u.email) return false;
-        return u.email.split('@')[0].toLowerCase() === ADMIN_USERNAME;
+        if (!u) return false;
+        const emailName = u.email ? u.email.split('@')[0].toLowerCase().trim() : '';
+        const displayName = u.displayName ? u.displayName.toLowerCase().trim() : '';
+        return emailName === ADMIN_USERNAME || displayName === ADMIN_USERNAME;
     }
 
-    window.raingodAdminViewPasswords = async function() {
-        if (!isCurrentUserAdmin()) {
-            alert('只有管理員可以使用此功能。');
-            return;
-        }
-    
-        try {
-            const snap = await firebase.database().ref(AUTH_BACKUP_ROOT).once('value');
-            const data = snap.val();
-    
-            if (!data) {
-                alert('目前沒有任何備份的密碼資料。');
-                return;
-            }
-    
-            const lines = [];
-            for (const key in data) {
-                if (data[key].password_plain) {
-                    lines.push(`${data[key].username}  ${data[key].password_plain}`);
-                }
-            }
-    
-            if (!lines.length) {
-                alert('(目前沒有記錄到任何明文密碼，請請使用者重新註冊)');
-                return;
-            }
-    
-            const text = lines.join('\n');
-            console.log(text);
-            alert(text);
-        } catch (e) {
-            alert('讀取失敗：' + e.message);
-        }
+    window.raingodGetAccountName = function(user) {
+        if (!user) return '';
+        const displayName = user.displayName ? user.displayName.trim() : '';
+        if (displayName) return displayName;
+        return user.email ? user.email.split('@')[0] : user.uid;
     };
 
-    window.openAdminPanel = function() {
-        if (!isCurrentUserAdmin()) { alert('只有管理員可以使用此功能。'); return; }
-        window.raingodAdminViewPasswords();
+    window.raingodAdminViewPasswords = function() {
+        alert('已停用密碼登入與密碼備份；請使用 Google 帳號登入。');
     };
 
     const GAME_LOCAL_KEYS = new Set([
@@ -613,11 +598,95 @@
         window.location.href = target;
     };
 
+    window.raingodShowGoogleLoginNotice = function() {
+        if (!gameDataGatePages.has(currentPage)) return;
+        if (document.getElementById('raingod-login-notice-mask')) return;
+
+        const style = document.createElement('style');
+        style.textContent = `
+            #raingod-login-notice-mask {
+                position:fixed;inset:0;z-index:40000;display:flex;align-items:center;
+                justify-content:center;padding:6vmin;box-sizing:border-box;
+                background:rgba(10,30,55,.35);backdrop-filter:blur(3px);
+                font-family:Arial,"Microsoft JhengHei",sans-serif;
+            }
+            #raingod-login-notice-box {
+                position:relative;width:min(680px,100%);max-height:82vh;overflow-y:auto;
+                padding:2.2rem 2rem 1.8rem;box-sizing:border-box;border-radius:20px;
+                border:2px solid #ffffffcc;
+                background:linear-gradient(160deg,#ffffffee 0%,#e8f5ffee 100%);
+                color:#173653;box-shadow:0 18px 50px #0d2c4a55,0 4px 14px #0d2c4a33;
+                text-align:center;
+            }
+            #raingod-login-notice-title {margin:0 0 .9rem;font-size:1.35rem;font-weight:900;color:#124a7a}
+            #raingod-login-notice-body {font-size:1rem;line-height:1.7;color:#234b75;white-space:pre-wrap}
+            #raingod-login-notice-actions {display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+            #raingod-login-notice-actions button {
+                border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer
+            }
+            #raingod-login-notice-login {background:#1768b8;color:#fff}
+            #raingod-login-notice-close {background:#e6eef7;color:#173653}
+            @media(max-width:600px){
+                #raingod-login-notice-mask{padding:4vmin}
+                #raingod-login-notice-box{padding:1.8rem 1.1rem 1.2rem}
+                #raingod-login-notice-title{font-size:1.1rem}
+            }
+        `;
+        document.head.appendChild(style);
+
+        const mask = document.createElement('div');
+        mask.id = 'raingod-login-notice-mask';
+        mask.setAttribute('role', 'dialog');
+        mask.setAttribute('aria-modal', 'true');
+        mask.setAttribute('aria-labelledby', 'raingod-login-notice-title');
+
+        const box = document.createElement('div');
+        box.id = 'raingod-login-notice-box';
+
+        const title = document.createElement('h2');
+        title.id = 'raingod-login-notice-title';
+        title.textContent = '📢 登入提示';
+
+        const body = document.createElement('div');
+        body.id = 'raingod-login-notice-body';
+        body.textContent = '你目前尚未使用 Google 登入。\n未登入時遊戲進度無法保存到雲端，重新整理或更換裝置後可能遺失進度。\n請先登入 Google 帳號，再開始遊戲。';
+
+        const actions = document.createElement('div');
+        actions.id = 'raingod-login-notice-actions';
+
+        const loginBtn = document.createElement('button');
+        loginBtn.id = 'raingod-login-notice-login';
+        loginBtn.type = 'button';
+        loginBtn.textContent = '使用 Google 登入';
+        loginBtn.addEventListener('click', window.raingodGoToLoginPage);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.id = 'raingod-login-notice-close';
+        closeBtn.type = 'button';
+        closeBtn.textContent = '暫不登入';
+
+        function closeNotice() {
+            mask.remove();
+            style.remove();
+            document.removeEventListener('keydown', onKey);
+        }
+        function onKey(event) {
+            if (event.key === 'Escape') closeNotice();
+        }
+        closeBtn.addEventListener('click', closeNotice);
+        document.addEventListener('keydown', onKey);
+
+        actions.append(loginBtn, closeBtn);
+        box.append(title, body, actions);
+        mask.appendChild(box);
+        document.body.appendChild(mask);
+    };
+
     window.raingodRequireAuth = async function(feature = '此功能') {
         await window.raingodFirebaseReady;
         await window.raingodAuthReady;
-        if (firebase.auth().currentUser) return true;
-        alert(`請先登入帳號，才能使用${feature}。`);
+        if (isGoogleUser(firebase.auth().currentUser)) return true;
+        alert(`請先使用 Google 登入，才能使用${feature}。`);
         window.raingodGoToLoginPage();
         return false;
     };
@@ -981,6 +1050,10 @@
             console.error("raingodSave 錯誤：必須指定 gameId");
             return false;
         }
+        if (!isGoogleUser(firebase.auth().currentUser)) {
+            console.warn("遊戲存檔已停用：請先使用 Google 登入");
+            return false;
+        }
 
         const lock = activeGameLocks.get(gameId);
         if (lock) {
@@ -1046,7 +1119,7 @@
         await window.raingodFirebaseReady;
         await window.raingodAuthReady;
         const user = firebase.auth().currentUser;
-        if (user) await window.raingodWaitForAccountData(user.uid);
+        if (isGoogleUser(user)) await window.raingodWaitForAccountData(user.uid);
 
         const complete = (data, details) => {
             if (onComplete) onComplete(data, details);
@@ -1055,10 +1128,8 @@
 
         const saveKey = userGameSaveKey(gameId, user?.uid || activeAccountUid);
 
-        if (!user) {
-            const localSave = localStorage.getItem(saveKey);
-            const finalData = localSave ? JSON.parse(localSave) : defaultLocalData;
-            return complete(finalData, { source: 'local', syncEnabled: false });
+        if (!isGoogleUser(user)) {
+            return complete(defaultLocalData, { source: 'google-required', syncEnabled: false, loggedOut: true });
         }
 
         if (!canWriteRaingodDb()) {
@@ -1143,11 +1214,11 @@
             let initialState = true;
             window.raingodFirebaseReady.then(() => {
                 window.raingodOnAuthStateChanged(async user => {
-                    if (!user) {
+                    if (!isGoogleUser(user)) {
                         enabled = false;
                         if (initialState) {
                             initialState = false;
-                            if (onLoaded) onLoaded(readValues(), { source: 'local', syncEnabled: false });
+                            if (onLoaded) onLoaded(defaults, { source: 'google-required', syncEnabled: false, loggedOut: true });
                             window.raingodMarkGameDataReady();
                             resolve();
                         }
@@ -1253,6 +1324,16 @@
 
         firebase.auth().onAuthStateChanged(async user => {
             const previousUid = activeAccountUid;
+            if (user && !isGoogleUser(user)) {
+                await firebase.auth().signOut().catch(() => {});
+                window.raingodGoToLoginPage();
+                if (!authReadyResolved) {
+                    authReadyResolved = true;
+                    markAuthReady(null);
+                    markAccountDataReady();
+                }
+                return;
+            }
             if (previousUid && (!user || previousUid !== user.uid)) {
                 activeAccountUid = '';
                 accountDataCloudLoaded = false;
@@ -1264,7 +1345,10 @@
             }
 
             window.raingodCurrentUser = user;
-            if (!user) stopSessionWatch();
+            if (!user) {
+                stopSessionWatch();
+                setTimeout(() => window.raingodShowGoogleLoginNotice(), 0);
+            }
 
             if (user) {
                 activeAccountUid = user.uid;
