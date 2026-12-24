@@ -143,6 +143,13 @@
       filter: brightness(1.05);
     }
 
+    .submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+      filter: grayscale(0.3);
+    }
+
     .submit.danger {
       background: linear-gradient(135deg, #ef4444, #f97316);
     }
@@ -170,6 +177,13 @@
       color: #bbf7d0;
     }
 
+    .notice.warning {
+      display: block;
+      background: rgba(251, 191, 36, 0.1);
+      border-color: rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+    }
+
     .help {
       margin-top: 14px;
       color: var(--muted);
@@ -191,6 +205,18 @@
       cursor: pointer;
       padding: 0;
       font-weight: 700;
+    }
+
+    .countdown-badge {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 2px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-left: 8px;
     }
 
     @media (max-width: 420px) {
@@ -291,6 +317,80 @@
     const AUTH_BACKUP_ROOT = 'raingod_auth_backup';
     const DEVICE_REGISTRY_ROOT = 'raingod_device_registry';
 
+    // ===== 登入冷卻狀態 =====
+    const COOLDOWN_BASE_MS = 10000; // 第一次失敗 10 秒
+    let signinFailedAttempts = 0;
+    let signinCooldownUntil = 0;
+    let signinCooldownTimer = null;
+    const signinBtn = document.getElementById('signin-btn');
+    const signinNotice = document.getElementById('signin-notice');
+
+    function formatCountdown(ms) {
+      const totalSec = Math.ceil(ms / 1000);
+      const min = Math.floor(totalSec / 60);
+      const sec = totalSec % 60;
+      if (min > 0) return `${min} 分 ${sec} 秒`;
+      return `${sec} 秒`;
+    }
+
+    function updateSigninButtonState() {
+      const now = Date.now();
+      if (signinCooldownUntil > now) {
+        signinBtn.disabled = true;
+        const remain = signinCooldownUntil - now;
+        signinBtn.textContent = `請等待 ${formatCountdown(remain)}`;
+        if (!signinCooldownTimer) {
+          signinCooldownTimer = setInterval(() => {
+            const n = Date.now();
+            if (signinCooldownUntil > n) {
+              const remain2 = signinCooldownUntil - n;
+              signinBtn.textContent = `請等待 ${formatCountdown(remain2)}`;
+            } else {
+              clearInterval(signinCooldownTimer);
+              signinCooldownTimer = null;
+              signinBtn.disabled = false;
+              signinBtn.textContent = '登入';
+              // 冷卻結束後清除警告提示
+              if (signinNotice.classList.contains('warning')) {
+                signinNotice.className = 'notice';
+                signinNotice.textContent = '';
+              }
+            }
+          }, 300);
+        }
+      } else {
+        if (signinCooldownTimer) {
+          clearInterval(signinCooldownTimer);
+          signinCooldownTimer = null;
+        }
+        signinBtn.disabled = false;
+        signinBtn.textContent = '登入';
+      }
+    }
+
+    function applySigninCooldown() {
+      signinFailedAttempts += 1;
+      // 第一次失敗 10s，第二次 100s，第三次 1000s (10^3 秒)，依此類推
+      const exponent = Math.max(0, signinFailedAttempts - 1);
+      const cooldownMs = COOLDOWN_BASE_MS * Math.pow(10, exponent);
+      signinCooldownUntil = Date.now() + cooldownMs;
+      updateSigninButtonState();
+      const remainSec = Math.ceil(cooldownMs / 1000);
+      showNotice('signin-notice', `登入失敗次數過多，請等待 ${formatCountdown(cooldownMs)} 後再試。`, 'warning');
+    }
+
+    function resetSigninCooldown() {
+      signinFailedAttempts = 0;
+      signinCooldownUntil = 0;
+      if (signinCooldownTimer) {
+        clearInterval(signinCooldownTimer);
+        signinCooldownTimer = null;
+      }
+      signinBtn.disabled = false;
+      signinBtn.textContent = '登入';
+    }
+
+    // ===== 原有工具函式 =====
     function showNotice(id, message, type) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -346,7 +446,14 @@
       } catch (err) {}
     }
 
+    // ===== 登入（含冷卻與按鈕鎖定）=====
     async function signInUser(username, password, noticeId) {
+      // 冷卻中直接返回
+      if (Date.now() < signinCooldownUntil) {
+        updateSigninButtonState();
+        return;
+      }
+
       const cleanUser = normalizeUsername(username);
       if (!cleanUser || !password) {
         showNotice(noticeId, '帳號與密碼不能為空白。', 'error');
@@ -357,26 +464,58 @@
         return;
       }
 
+      // 鎖定按鈕
+      signinBtn.disabled = true;
+      signinBtn.textContent = '登入中...';
+
       try {
         showNotice(noticeId, '登入中...', 'success');
         const email = makeEmail(cleanUser);
         const result = await auth.signInWithEmailAndPassword(email, password);
         localStorage.setItem('raingod_last_login_user', cleanUser);
+        // 成功登入：重置冷卻計數
+        resetSigninCooldown();
         showNotice(noticeId, '登入成功，正在前往首頁...', 'success');
         setTimeout(() => {
           window.location.href = 'index.html';
         }, 600);
         return result;
       } catch (err) {
+        // 禁止自動重試：不寫任何 setTimeout 再次呼叫 signInUser
         let msg = '登入失敗';
-        if (err && err.code === 'auth/user-not-found') msg = '帳號不存在，請先註冊。';
-        else if (err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')) msg = '密碼不正確。';
-        else if (err && err.message) msg = err.message;
+        // 錯誤訊息不要太細：避免明確洩漏帳號是否存在
+        if (err && err.code === 'auth/user-not-found') {
+          msg = '帳號或密碼不正確。';
+        } else if (err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')) {
+          msg = '帳號或密碼不正確。';
+        } else if (err && err.code === 'auth/network-request-failed') {
+          msg = '網路連線異常，請檢查網路後再試。';
+        } else if (err && err.code === 'auth/too-many-requests') {
+          msg = '嘗試次數過多，請稍後再試。';
+        } else if (err && err.message) {
+          // 避免直接顯示 Firebase 原始訊息，保持模糊
+          msg = '登入失敗，請檢查帳號或密碼。';
+        }
         showNotice(noticeId, msg, 'error');
+
+        // 套用冷卻（僅針對認證失敗，網路錯誤可視情況決定；此處統一冷卻）
+        applySigninCooldown();
+
+        // 冷卻期間按鈕保持禁用，由 updateSigninButtonState 管理
         throw err;
+      } finally {
+        // 注意：若觸發冷卻，updateSigninButtonState 會維持 disabled 狀態；
+        // 若無冷卻（例如驗證錯誤未進入冷卻），則恢復按鈕。
+        if (Date.now() >= signinCooldownUntil) {
+          signinBtn.disabled = false;
+          signinBtn.textContent = '登入';
+        } else {
+          updateSigninButtonState();
+        }
       }
     }
 
+    // ===== 註冊 =====
     async function signUpUser(username, password, confirmPassword, noticeId) {
       const cleanUser = normalizeUsername(username);
       if (!cleanUser || !password || !confirmPassword) {
@@ -396,12 +535,18 @@
         return;
       }
 
+      const btn = document.getElementById('signup-btn');
+      btn.disabled = true;
+      btn.textContent = '註冊中...';
+
       try {
         const deviceId = getDeviceId();
         const deviceRef = db.ref(`${DEVICE_REGISTRY_ROOT}/${deviceId}`);
         const snap = await deviceRef.once('value');
         if (snap.exists()) {
           showNotice(noticeId, '這台裝置已綁定另一個帳號，請先在「重設」分頁清除舊帳號資料後再註冊。', 'error');
+          btn.disabled = false;
+          btn.textContent = '註冊新帳號';
           return;
         }
 
@@ -431,9 +576,12 @@
         if (err && err.code === 'auth/email-already-in-use') msg = '這個帳號已存在，請換其他名稱。';
         else if (err && err.message) msg = err.message;
         showNotice(noticeId, msg, 'error');
+        btn.disabled = false;
+        btn.textContent = '註冊新帳號';
       }
     }
 
+    // ===== 重設 =====
     async function resetAccount(username, password, noticeId) {
       const cleanUser = normalizeUsername(username);
       if (!cleanUser) {
@@ -445,13 +593,21 @@
         return;
       }
 
+      const btn = document.getElementById('reset-btn');
+      btn.disabled = true;
+      btn.textContent = '處理中...';
+
       try {
         const email = makeEmail(cleanUser);
         const user = auth.currentUser;
 
         if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
           const ok = window.confirm('確定要刪除此帳號並清除雲端資料？刪除後不可恢復。');
-          if (!ok) return;
+          if (!ok) {
+            btn.disabled = false;
+            btn.textContent = '刪除此帳號並重設';
+            return;
+          }
 
           await user.delete();
           await db.ref(`${AUTH_BACKUP_ROOT}/${cleanUser}`).remove();
@@ -466,7 +622,11 @@
         }
 
         const ok = window.confirm('這會重新登入並刪除該帳號，確定要繼續嗎？');
-        if (!ok) return;
+        if (!ok) {
+          btn.disabled = false;
+          btn.textContent = '刪除此帳號並重設';
+          return;
+        }
 
         const credential = await auth.signInWithEmailAndPassword(email, password);
         const current = credential.user;
@@ -486,14 +646,18 @@
         else if (err && err.code === 'auth/requires-recent-login') msg = '這個帳號需要重新登入後才可刪除，請先在登入分頁登入後再重設。';
         else if (err && err.message) msg = err.message;
         showNotice(noticeId, msg, 'error');
+        btn.disabled = false;
+        btn.textContent = '刪除此帳號並重設';
       }
     }
 
+    // ===== 事件綁定 =====
     document.querySelectorAll('.tab').forEach(tab => {
       tab.addEventListener('click', () => showTab(tab.dataset.panel));
     });
 
-    document.getElementById('signin-btn').addEventListener('click', () => {
+    signinBtn.addEventListener('click', () => {
+      if (signinBtn.disabled) return;
       const user = document.getElementById('signin-user').value;
       const pass = document.getElementById('signin-pass').value;
       signInUser(user, pass, 'signin-notice');
@@ -517,6 +681,8 @@
       if (lastUser) {
         document.getElementById('signin-user').value = lastUser;
       }
+      // 初始化登入按鈕狀態
+      updateSigninButtonState();
     });
   </script>
 </body>
