@@ -125,6 +125,13 @@
   // 存檔
   // ------------------------------------------------------------
   function saveGame(S, IndexData, hooks, silent) {
+    const fb = getFirebase();
+    const user = fb && fb.auth ? fb.auth().currentUser : null;
+    const providers = user && Array.isArray(user.providerData) ? user.providerData : [];
+    if (!user || !providers.some(provider => provider && provider.providerId === 'google.com')) {
+      if (!silent && typeof global.raingodGoToLoginPage === 'function') global.raingodGoToLoginPage();
+      return;
+    }
     if (!__saveEnabled) {
       try {
         const existing = localStorage.getItem(SAVE_KEY);
@@ -160,8 +167,7 @@
       }
 
       const raw = JSON.stringify(data);
-      localStorage.setItem(SAVE_KEY, raw);
-      try { localStorage.setItem(SAVE_KEY_GENERIC, raw); } catch (e) {}
+      // Google 登入後只透過雲端保存，不建立訪客本機存檔。
 
       // 寫入雲端：優先走 menu.js 官方管線
       if (typeof global.raingodSave === 'function') {
@@ -240,16 +246,7 @@
         if (cloud && cloud.version === SAVE_VERSION) data = cloud;
       }
 
-      // fallback：本機舊 key
-      if (!data || data.version !== SAVE_VERSION) {
-        try {
-          const raw = localStorage.getItem(SAVE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.version === SAVE_VERSION) data = parsed;
-          }
-        } catch (e) {}
-      }
+      // 未登入或非 Google 帳號不再使用本機存檔。
 
       if (data && data.version === SAVE_VERSION) {
         try { applyLoadedData(data); } catch (e) { console.warn('[steal-eggs-save] 應用存檔失敗', e); }
@@ -295,20 +292,6 @@
   function installLoadTimeoutFallback(S, IndexData, applyLoadedData, buildIndexUI, updateUI, ms) {
     setTimeout(() => {
       if (__saveEnabled) return;
-      try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.version === SAVE_VERSION) {
-            console.warn('[steal-eggs-save] 讀檔超時，使用本機存檔並啟用存檔');
-            applyLoadedData(parsed);
-            __saveEnabled = true;
-            if (buildIndexUI) buildIndexUI();
-            if (updateUI) updateUI();
-            return;
-          }
-        }
-      } catch (e) {}
       if (!__saveEnabled) {
         __saveEnabled = true;
         if (buildIndexUI) buildIndexUI();
