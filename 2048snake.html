@@ -426,8 +426,12 @@
         await window.raingodAuthReady;
         let rankingAuthorized = Boolean(window.raingodCurrentUser);
 
-        // 玩家識別一律使用 Google UID，不再建立裝置匿名 ID。
-        let deviceId = window.raingodCurrentUser?.uid || '';
+        // 1. 本地裝置 ID 綁定 (代表該裝置/帳號)
+        let deviceId = localStorage.getItem("snake_device_id");
+        if (!deviceId) {
+            deviceId = 'device_' + Math.random().toString(36).substr(2, 9) + Date.now().toString(36);
+            localStorage.setItem("snake_device_id", deviceId);
+        }
 
         // 當前遊戲回合的 Player ID
         const playerId = 'player_' + Math.random().toString(36).substr(2, 9);
@@ -573,10 +577,13 @@
         const colorInput = document.getElementById("player-color-input");
         const startBtn = document.getElementById("start-game-btn");
 
-        // 名稱一律使用 Google 帳號，不使用訪客或本機暱稱。
-        nameInput.value = window.raingodGetAccountName
-            ? window.raingodGetAccountName(window.raingodCurrentUser)
-            : '請先登入 Google';
+        // 初始訪客名稱設定
+        const savedName = localStorage.getItem("snake_player_name");
+        if (savedName) {
+            nameInput.value = savedName;
+        } else {
+            nameInput.value = '玩家_' + Math.floor(1000 + Math.random() * 9000);
+        }
         
         window.raingodBindStorage('2048-snake', ['snake_player_name'], { snake_player_name: '' }, data => {
             // 注意：如果使用者已登入，下方的 onAuthStateChanged 會覆蓋並鎖定名稱
@@ -586,9 +593,13 @@
         });
 
         // 處理點擊開始遊戲
-        startBtn.addEventListener("click", async () => {
-            if (!await window.raingodRequireAuth('2048 Snake')) return;
+        startBtn.addEventListener("click", () => {
             const enteredName = nameInput.value.trim() || '無名蛇';
+            
+            // 如果未被禁用（代表未登入），才允許將自訂名稱存入 LocalStorage
+            if (!nameInput.disabled) {
+                localStorage.setItem("snake_player_name", enteredName);
+            }
 
             player.name = enteredName;
             player.color = colorInput.value;
@@ -644,7 +655,11 @@
                 nameInput.disabled = false;
                 const msg = document.getElementById('name-locked-msg');
                 if (msg) msg.remove();
-                nameInput.value = '請先登入 Google';
+                
+                // 若登出，重新載入本地儲存的名稱
+                const localSaved = localStorage.getItem("snake_player_name");
+                if (localSaved) nameInput.value = localSaved;
+                else nameInput.value = '玩家_' + Math.floor(1000 + Math.random() * 9000);
             }
 
             if (rankingAuthorized && !stopHistoryListener) {
