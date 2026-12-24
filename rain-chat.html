@@ -329,14 +329,8 @@ body.admin-view .chat-input-wrap{display:none!important}
         <p id="name-status" class="profile-status" role="status"></p>
       </section>
       <section class="card">
-        <h2>變更密碼</h2>
-        <form id="password-form" class="profile-form">
-          <label>目前密碼<input id="current-password" type="password" autocomplete="current-password" required></label>
-          <label>新密碼（至少 6 個字元）<input id="new-password" type="password" minlength="6" autocomplete="new-password" required></label>
-          <label>確認新密碼<input id="confirm-password" type="password" minlength="6" autocomplete="new-password" required></label>
-          <button class="profile-button" type="submit">變更密碼</button>
-        </form>
-        <p id="password-status" class="profile-status" role="status"></p>
+        <h2>Google 帳號</h2>
+        <p class="profile-help">登入方式由 Google 帳號管理，不再提供密碼登入或密碼變更。</p>
       </section>
       <section class="card" id="admin-cleanup-card" hidden>
         <h2>管理員工具</h2>
@@ -534,7 +528,6 @@ body.admin-view .chat-input-wrap{display:none!important}
   var avatarFileInput = document.getElementById('avatar-file-input');
   var nameForm = document.getElementById('name-form');
   var displayNameInput = document.getElementById('display-name');
-  var passwordForm = document.getElementById('password-form');
   var signOutButton = document.getElementById('sign-out');
   var friendSearchInput = document.getElementById('friend-search-input');
   var friendSearchBtn = document.getElementById('friend-search-btn');
@@ -649,9 +642,7 @@ body.admin-view .chat-input-wrap{display:none!important}
   }
   function errorMessage(err){
     if(!err) return '操作失敗，請稍後再試。';
-    if(err.code==='auth/wrong-password'||err.code==='auth/invalid-credential')
-      return '目前密碼不正確，請確認後再試。';
-    if(err.code==='auth/requires-recent-login') return '登入時間過久，請重新登入後再變更密碼。';
+    if(err.code==='auth/requires-recent-login') return '登入時間過久，請重新登入 Google 帳號。';
     if(err.code==='PERMISSION_DENIED') return '資料庫權限不足，請確認 Firebase rules 設定。';
     return (err.code?('['+err.code+'] '):'')+(err.message||'操作失敗，請稍後再試。');
   }
@@ -900,7 +891,7 @@ body.admin-view .chat-input-wrap{display:none!important}
   function initProfile(user){
     currentUser=user;
     currentUid=user.uid;
-    currentUsername=user.email?user.email.split('@')[0]:'';
+    currentUsername=(user.displayName|| (user.email?user.email.split('@')[0]: '')).trim().toLowerCase();
     isAdmin = currentUsername === ADMIN_USERNAME;
     if(adminCleanupCard) adminCleanupCard.hidden = !isAdmin;
     if(tabBtnAdmin) tabBtnAdmin.hidden = !isAdmin;
@@ -965,6 +956,8 @@ body.admin-view .chat-input-wrap{display:none!important}
       var proceed=function(sourceImg,w,h){
         cropModal.classList.remove('hidden');
         setTimeout(function(){
+          cropState.img=sourceImg;
+          cropState.stageSize=cropStage.clientWidth; if(cropState.stageSize===0) cropState.stageSize=300;
           cropState.img=sourceImg;
           cropState.stageSize=cropStage.clientWidth; if(cropState.stageSize===0) cropState.stageSize=300;
           cropState.baseScale=Math.max(cropState.stageSize/w,cropState.stageSize/h);
@@ -1086,21 +1079,6 @@ body.admin-view .chat-input-wrap{display:none!important}
     .catch(function(err){setStatus('name-status',errorMessage(err),'error');})
     .finally(function(){setFormDisabled(nameForm,false);});
   });
-  passwordForm.addEventListener('submit',function(e){
-    e.preventDefault();
-    if(!currentUser||!currentUser.email) return;
-    var cur=document.getElementById('current-password').value;
-    var nw=document.getElementById('new-password').value;
-    var cf=document.getElementById('confirm-password').value;
-    if(nw.length<6){setStatus('password-status','新密碼至少需要 6 個字元。','error');return;}
-    if(nw!==cf){setStatus('password-status','兩次輸入的新密碼不一致。','error');return;}
-    setFormDisabled(passwordForm,true); setStatus('password-status','正在變更密碼…');
-    var cred=window.firebase.auth.EmailAuthProvider.credential(currentUser.email,cur);
-    currentUser.reauthenticateWithCredential(cred).then(function(){return currentUser.updatePassword(nw);})
-    .then(function(){passwordForm.reset();setStatus('password-status','密碼已成功變更。','ok');})
-    .catch(function(err){setStatus('password-status',errorMessage(err),'error');})
-    .finally(function(){setFormDisabled(passwordForm,false);});
-  });
   signOutButton.addEventListener('click',function(){
     signOutButton.disabled=true;
     window.firebase.auth().signOut().then(function(){
@@ -1177,7 +1155,7 @@ body.admin-view .chat-input-wrap{display:none!important}
     });
   }
   function acceptFriendRequest(fromUsername,fromUid,fromName,fromAvatar){
-    var myName=currentUser.displayName||currentUsername;
+       var myName=currentUser.displayName||currentUsername;
     var myAvatar=currentAvatar||fallbackAvatar;
     var updates={};
     updates['users/'+currentUsername+'/friends/'+fromUid]={name:fromName,avatar:fromAvatar,username:fromUsername,since:window.firebase.database.ServerValue.TIMESTAMP};
@@ -1718,7 +1696,7 @@ body.admin-view .chat-input-wrap{display:none!important}
               var uname = map[uid];
               if(uname) updates['users/'+uname+'/groups/'+gid+'/avatar'] = imgbbUrl;
             });
-            return db().ref().update(updates);
+            return db().ref().update(updates).then(function() { return imgbbUrl; });
           }).then(function() { return imgbbUrl; });
         })
         .then(function(imgbbUrl){
@@ -2086,8 +2064,8 @@ body.admin-view .chat-input-wrap{display:none!important}
     return function(){
       active=false;
       if(latestQuery){
-        latestQuery.off('child_added',latestHandler);
-        latestQuery.off('child_changed',latestHandler);
+        latestQuery.off('child_added', latestHandler);
+        latestQuery.off('child_changed', latestHandler);
       }
       messagesRef.off('child_removed', removedHandler);
       loadOlderBtn.onclick=null;
@@ -2121,7 +2099,7 @@ body.admin-view .chat-input-wrap{display:none!important}
       var f = friendsCache[activeChat.id] || {};
       var url = friendAvatarOf(activeChat.id);
       var displayName = f.name || f.username || '好友';
-      showHeaderAvatar(url, displayName, activeChat.id, displayName, f.username || '', false, f.avatarLoaded === true);
+      showHeaderAvatar(url, displayName, activeChat.id, displayName, f.username || '', false, (friendsCache[activeChat.id]&&friendsCache[activeChat.id].avatarLoaded===true));
     }else if(activeChat.type==='group'){
       var g = groupsCache[activeChat.id] || {};
       showHeaderAvatar(g.avatar || fallbackAvatar, g.name || '群組', activeChat.id, g.name || '群組', '', true, true);
@@ -2216,7 +2194,6 @@ body.admin-view .chat-input-wrap{display:none!important}
     var index=Number(answer)-1;if(!Number.isInteger(index)||index<0||index>=candidates.length){alert('編號無效。');return;}
     var uid=candidates[index],f=friendsCache[uid]||{},uname=f.username||'';if(!uname){alert('找不到此好友的帳號名稱。');return;}
     var count=Object.keys(g.members||{}).length+1,updates={};updates['groups/'+gid+'/members/'+uid]=true;updates['groups/'+gid+'/memberUsernames/'+uid]=uname;updates['groups/'+gid+'/memberCount']=count;
-    updates['users/'+uname+'/groups/'+gid]={name:g.name||'群組',avatar:g.avatar||'',role:'member',memberCount:count};
     Object.keys(g.memberUsernames||{}).forEach(function(u){var n=g.memberUsernames[u];if(n)updates['users/'+n+'/groups/'+gid+'/memberCount']=count;});
     db().ref().update(updates).then(function(){alert('已新增成員。');}).catch(function(e){alert('新增失敗：'+errorMessage(e));});
   }
@@ -2297,13 +2274,13 @@ body.admin-view .chat-input-wrap{display:none!important}
     var state = { msgs: {}, peerReadTs: 0, groupReads: {} };
     activeMessageState = state;
     var messagesRef = db().ref(path);
-    var cid = (kind === 'friend') ? chatIdFor(currentUid, id) : id;
+    var cid = (kind === 'friend') ? chatIdFor(currentUid, activeChat.id) : id;
     
     var myReadPath = (kind === 'friend')
       ? 'private_chats/' + chatIdFor(currentUid, id) + '/read/' + currentUid
       : 'groups/' + id + '/read/' + currentUid;
 
-    var stop = listenRecentMessages(messagesRef, state, function() {
+    var stop = listenRecentMessages(messagesRef, state, function () {
       renderMessages(state.msgs, kind, cid, state.peerReadTs, state.groupReads);
       db().ref(myReadPath).set(window.firebase.database.ServerValue.TIMESTAMP).catch(function(){});
       if (kind === 'group') markGroupMessagesRead(state.msgs, id, state.groupReads || {});
@@ -2327,9 +2304,7 @@ body.admin-view .chat-input-wrap{display:none!important}
         var minTs = Infinity;
         var count = 0;
         Object.keys(reads).forEach(function(uid) {
-          if (uid === currentUid) return;
-          var raw = reads[uid];
-          var t = (typeof raw === 'number') ? raw : ((raw && raw.ts) || 0);
+          var t = (typeof reads[uid] === 'number') ? reads[uid] : 0;
           if (t < minTs) minTs = t;
           count++;
         });
