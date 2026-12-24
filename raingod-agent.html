@@ -129,7 +129,6 @@
             <button class="main-btn small" onclick="GameEngine.showSection('stages')">關卡</button>
             <button class="main-btn small" onclick="GameEngine.showSection('talents')">天賦</button>
             <button class="main-btn small" onclick="GameEngine.showSection('pets')">寵物</button>
-            <button class="main-btn small" onclick="location.href='farm.html'">進入 2D 大農場 🌱</button>
             <button class="main-btn small" onclick="GameEngine.showSection('multiplayer')">多人遊玩</button>
             <button class="main-btn small" onclick="GameEngine.showSection('rank')">排行榜</button>
         </div>
@@ -630,10 +629,43 @@ const SaveSystem = {
     },
     async init() {
         if (!this._defaultData) this._defaultData = JSON.parse(JSON.stringify(this.currentData));
-        const user = firebase.auth && firebase.auth().currentUser;
-        const did = user && user.uid ? user.uid : '';
+        let did = '';
+        try { did = localStorage.getItem('RAINGOD_DID') || ''; } catch (e) {}
+        if (!did) {
+            try {
+                const old = localStorage.getItem('RAINGOD_SAVE');
+                if (old) {
+                    const parsed = JSON.parse(old);
+                    if (parsed && parsed.playerId) did = parsed.playerId;
+                }
+            } catch (e) {}
+        }
+        if (!did) did = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
         this.currentData.playerId = did;
+        try { localStorage.setItem('RAINGOD_DID', did); } catch (e) {}
+
         this.ensureDefaults();
+        try {
+            const old = localStorage.getItem('RAINGOD_SAVE');
+            if (old) {
+                const parsed = JSON.parse(old);
+                if (parsed && typeof parsed === 'object') {
+                    this.currentData = { ...this.currentData, ...parsed, playerId: did };
+                    this.ensureDefaults();
+                    this._hasDeviceSave = true;
+                }
+            }
+        } catch (e) {}
+        try {
+            const extras = JSON.parse(localStorage.getItem('RAINGOD_ECONOMY') || 'null');
+            if (extras && Number(extras.updatedAt) > (this.currentData._extrasUpdatedAt || 0)) {
+                this.currentData.resources.plantCoins = Math.max(0, Number(extras.plantCoins) || 0);
+                this.currentData.pets = Array.isArray(extras.pets) ? extras.pets.filter(p => p && PET_DEFS[p.id]) : [];
+                this.currentData.equippedPet = String(extras.equippedPet || '');
+                if (extras.farm && typeof extras.farm === 'object') this.currentData.farm = extras.farm;
+                this.currentData._extrasUpdatedAt = Number(extras.updatedAt) || 0;
+            }
+        } catch (e) {}
         this._ready = true;
         this.ensureDefaults();
 
@@ -655,7 +687,7 @@ const SaveSystem = {
                                 window.raingodMarkGameDataLoadFailed(error);
                             });
                         } else {
-                            this.setAccountStatus('需要 Google 登入才能保存');
+                            this.setAccountStatus('未登入：目前僅同步此裝置');
                             resolve();
                         }
                         return;
@@ -664,7 +696,7 @@ const SaveSystem = {
                     else {
                         this._accountUid = '';
                         this._accountSyncEnabled = false;
-                        this.setAccountStatus('需要 Google 登入才能保存');
+                        this.setAccountStatus('未登入：目前僅同步此裝置');
                     }
                 });
             });
