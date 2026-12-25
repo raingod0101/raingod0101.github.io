@@ -6,10 +6,10 @@
     { id: 'valentine', name: '情人節', icon: '💝', start: 210, end: 228, multiplier: 3, mode: 'memory', item: '愛心', itemIcon: '💝', color: '#ff78ad', description: '翻牌找出兩組相同愛心，完成配對即可得代幣。' },
     { id: 'sakura', name: '櫻花季', icon: '🌸', start: 301, end: 530, multiplier: 2, mode: 'walk', item: '花瓣', itemIcon: '🌸', color: '#ff9fc9', description: '走到地圖上飄落的花瓣旁，自動收集代幣。' },
     { id: 'dragonboat', name: '端午節', icon: '🐉', start: 601, end: 630, multiplier: 3, mode: 'paddle', item: '龍舟', itemIcon: '🚣', color: '#49d5b1', description: '限時連按划槳，完成龍舟競速即可獲得代幣。' },
-    { id: 'midautumn', name: '中秋節', icon: '🌕', start: 901, end: 1005, multiplier: 4, mode: 'boss', item: '月兔首領', itemIcon: '🐇', color: '#ffd45c', description: '裝備棒子攻擊地圖上的月兔首領，擊敗後獲得代幣。' },
+    { id: 'midautumn', name: '中秋節', icon: '🌕', start: 901, end: 1005, multiplier: 4, mode: 'boss', item: '月兔首領', itemIcon: '🐇', color: '#ffd45c', description: '點擊攻擊地圖上的月兔首領，擊敗後獲得代幣。' },
     { id: 'halloween', name: '萬聖節', icon: '🎃', start: 1006, end: 1109, multiplier: 2, mode: 'click', item: '糖果', itemIcon: '🍬', color: '#ff8a20', description: '在地圖上點擊南瓜糖果，收集萬聖節代幣。' },
     { id: 'shopping', name: '購物節（雙11）', icon: '🛍️', start: 1110, end: 1212, multiplier: 5, mode: 'price', item: '特價挑戰', itemIcon: '🏷️', color: '#6ed9e8', description: '比較三件商品價格，選出最便宜的商品；連對三題有獎勵。' },
-    { id: 'christmas', name: '聖誕節', icon: '🎄', start: 1213, end: 1231, multiplier: 4, mode: 'gift', item: '禮物盒', itemIcon: '🎁', color: '#76df82', description: '裝備棒子敲打地圖隨機出現的禮物盒，打開可得代幣。' },
+    { id: 'christmas', name: '聖誕節', icon: '🎄', start: 1213, end: 1231, multiplier: 4, mode: 'gift', item: '禮物盒', itemIcon: '🎁', color: '#76df82', description: '點擊攻擊地圖上隨機出現的禮物盒，打開可得代幣。' },
     { id: 'backtoschool', name: '開學季', icon: '🎒', start: 901, end: 910, multiplier: 3, mode: 'quiz', item: '算術挑戰', itemIcon: '📚', color: '#75a9ff', description: '完成三題限時心算，答對即可獲得代幣。' },
     { id: 'summer', name: '夏日／暑假', icon: '🏖️', start: 701, end: 830, multiplier: 2, mode: 'click', item: '海灘球', itemIcon: '🏖️', color: '#ffbd53', description: '在地圖上點擊海灘球，收集夏日代幣。' }
   ];
@@ -84,6 +84,7 @@
     function randomPoint() {
       const biome = WORLD.biomes[Math.floor(Math.random() * WORLD.biomes.length)];
       return {
+        biomeName: biome.name,
         x: rnd(35, G.WORLD_W - 35),
         y: rnd(biome.yMin, biome.yMax)
       };
@@ -99,12 +100,13 @@
       const kind = festival.mode === 'boss' ? 'boss' : festival.mode === 'gift' ? 'gift' : festival.mode;
       const object = {
         id: Math.random().toString(36).slice(2), kind, x: point.x, y: point.y,
+        biomeName: point.biomeName,
         born: S.time, bob: Math.random() * Math.PI * 2,
         hp: kind === 'boss' ? 4 : kind === 'gift' ? 2 : 1,
         maxHp: kind === 'boss' ? 4 : kind === 'gift' ? 2 : 1
       };
       state.objects.push(object);
-      showNotice(`${festival.itemIcon} ${festival.item}出現了！`);
+      showNotice(`${festival.itemIcon} ${festival.item}出現在【${object.biomeName}區】！`);
     }
     function collectObject(object, index) {
       state.objects.splice(index, 1);
@@ -113,10 +115,6 @@
     }
     function hitObject(object) {
       if (state.hitCooldown > 0) return true;
-      if (!G.getEquippedStick()) {
-        G.showToast('🏏 請先裝備棒子再來攻擊！', '#8a6a20', '#5a3a10');
-        return true;
-      }
       state.hitCooldown = 0.65;
       object.hp -= 1;
       if (object.hp <= 0) {
