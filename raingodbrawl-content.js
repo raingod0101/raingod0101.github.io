@@ -34,6 +34,44 @@
     {name:"複製人・Ditto",short:"Ditto",role:"複製敵人・全能變身",rarity:"傳奇",unlockCost:250,attack:"複製能量球",super:"完美拷貝",color:"#d2aaff",hp:1000,damage:88,range:350,speed:175,attackType:"energy",superSkill:{type:"copy"}}
   ];
 
+  const abilityDescriptions={
+    yoyo:{attackDescription:"甩出溜溜球；飛到射程盡頭後原地旋轉 1 秒，再收回。",superDescription:"把溜溜球釘向目標並高速拉近；途中撞到的敵人會暈眩。"},
+    boxer:{attackDescription:"向前連續出拳並微幅突進；第三拳會把敵人擊退。",superDescription:"進入 1.5 秒反擊架勢；擋下第一下攻擊並瞬間反擊攻擊者。"},
+    spray:{attackDescription:"丟出噴漆罐，命中處留下短暫區域，踩上去可加速。",superDescription:"跳過牆壁衝向目標，落地震退附近敵人並補回一發彈藥。"},
+    shuriken:{attackDescription:"扇形丟出三枚手裏劍；近距離命中傷害更高。",superDescription:"留下一個會追敵攻擊的分身，本體隱身 2.5 秒。"},
+    springBall:{attackDescription:"化作彈珠衝撞敵人；撞到牆壁會反彈並提升威力。",superDescription:"朝指定方向連跳四次；落地範圍逐次擴大，最後把敵人吸向中心。"},
+    vampire:{attackDescription:"以扇形蝙蝠攻擊前方敵人，並依造成的傷害回復生命。",superDescription:"化為蝙蝠雲飛行 2 秒；穿過敵人會偷取其部分最大生命。"},
+    billiard:{attackDescription:"擊出可反彈兩次的母球；每次反彈都會增加傷害。",superDescription:"射出巨型撞球，撞中敵人會將其擊飛並造成連鎖碰撞。"},
+    archer:{attackDescription:"短按散射三箭；按住蓄力可提高箭矢傷害、粗度與射程。",superDescription:"射出貫穿敵人與牆壁的巨箭，距離越遠傷害越高。"},
+    boomerang:{attackDescription:"投出迴力鏢，飛出與折返途中都能命中敵人。",superDescription:"向兩側投出巨型迴力鏢，在目標附近交會切割。"},
+    revolver:{attackDescription:"快速射出左輪子彈；六發打完後需要較長時間裝填。",superDescription:"鎖定視野內敵人 1.5 秒，之後對鎖定目標必中爆擊。"},
+    sniper:{attackDescription:"站定瞄準後射擊；子彈會隨飛行距離增加傷害。",superDescription:"架設瞄準鏡一段時間，下一發普攻變成可穿透護盾的雷射。"},
+    catapult:{attackDescription:"拋射巨石，可越過牆壁並在落點造成範圍傷害。",superDescription:"召下隕石造成範圍傷害與暈眩，之後分裂成六顆爆炸碎石。"},
+    homing:{attackDescription:"發射會轉向追蹤敵人的螺栓。",superDescription:"在原地建造一座持續存在、會自動攻擊敵人的砲台。"},
+    bees:{attackDescription:"放出三隻直線飛行的蜜蜂；命中後會持續造成毒傷。",superDescription:"放置蜂巢，持續孵化會追擊附近敵人的蜜蜂。"},
+    puppetString:{attackDescription:"揮出絲線攻擊最近敵人，並把對方拉近一段距離。",superDescription:"在敵人附近召喚傀儡，短時間模仿目標走位並攻擊。"},
+    bomb:{attackDescription:"丟出會彈跳兩次的定時炸彈，在引信結束時範圍爆炸。",superDescription:"放置隱形 C4；再次施放大招可手動引爆。"},
+    magnet:{attackDescription:"交替發射正、負極磁球；同一敵人被相反磁極命中會爆炸。",superDescription:"放出黑洞磁鐵，吸引並短暫定住範圍內敵人與飛行道具。"},
+    pickaxe:{attackDescription:"用稿子敲擊前方敵人；每次命中累積築牆能量。",superDescription:"在指定位置建造實體磚牆；累積能量越多，牆段越多。"},
+    cards:{attackDescription:"投出撲克牌；每第四張是帶有額外效果的鬼牌。",superDescription:"命中敵人後與其瞬間交換位置。"},
+    sonic:{attackDescription:"發射可穿透敵人的音波；命中友軍會為其治療。",superDescription:"展開音響結界；敵人在範圍內無法攻擊，友軍則會加速。"},
+    medic:{attackDescription:"射出麻醉針；命中敵人會造成傷害與緩速，命中友軍會治療。",superDescription:"連結血量最低的友軍，使其短時間免死並持續回血；沒有友軍時會連結自己。"},
+    clock:{attackDescription:"發射時鐘齒輪；命中敵人會增加其裝填延遲。",superDescription:"回到數秒前的位置與生命狀態。"},
+    hypnosis:{attackDescription:"發射螺旋波；連續命中同一敵人三次會使其方向混亂。",superDescription:"使最近敵人在短時間內陷入混亂。"},
+    hacker:{attackDescription:"發射可穿透牆壁與敵人的數據彈。",superDescription:"釋放全場 EMP，使敵人暫時無法施放大招並暴露草叢位置。"},
+    devourer:{attackDescription:"撕咬前方近距離敵人，並依造成的傷害回復生命。",superDescription:"吞下最近敵人並帶著移動；效果結束後將其吐出。"},
+    dice:{attackDescription:"投出骰子；點數越高，這次攻擊傷害越大。",superDescription:"啟動命運輪盤，隨機觸發一種效果。"},
+    glass:{attackDescription:"發射三枚玻璃碎片；碰牆可反彈並分裂。",superDescription:"在身前展開鏡面，短時間反射打來的敵方攻擊。"},
+    miner:{attackDescription:"用鐵鏟敲擊前方近距離敵人。",superDescription:"鑽入地下快速穿牆移動並免疫傷害，鑽出時震退附近敵人。"},
+    chef:{attackDescription:"丟出平底鍋攻擊；命中後會留下可拾取的治療包子。",superDescription:"倒出一條熱油地帶；敵人經過時會滑行並持續受傷。"},
+    energy:{attackDescription:"發射一顆造成基本傷害的能量球。",superDescription:"複製指定敵人的角色、生命比例與技能，持續 10 秒。"}
+  };
+  for(const hero of heroes){
+    const description=abilityDescriptions[hero.attackType];
+    if(!description)throw new Error(`Missing ability description for ${hero.attackType}`);
+    Object.assign(hero,description);
+  }
+
   const spriteStyles=[
     {hair:"#194554",head:"swept",prop:"yoyo",accent:"#9af4ff"},
     {hair:"#4e2324",head:"spikes",prop:"gloves",accent:"#ffd18b"},
