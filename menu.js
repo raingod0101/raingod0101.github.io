@@ -1235,10 +1235,10 @@
         if (!firebase.apps.length) {
             firebase.initializeApp({
                 apiKey: "AIzaSyB6ddhbgcV0aUgezkJVr61XMrJkcFWYzxI",
-                authDomain: "project-245615336743.firebaseapp.com",
+                authDomain: "project-161757768102958224.firebaseapp.com",
                 databaseURL: "https://project-161757768102958224-default-rtdb.firebaseio.com",
-                projectId: "project-245615336743",
-                storageBucket: "project-245615336743.firebasestorage.app",
+                projectId: "project-161757768102958224",
+                storageBucket: "project-161757768102958224.firebasestorage.app",
                 messagingSenderId: "245615336743",
                 appId: "1:245615336743:web:5f1b46b5a74668a2ac5d02",
                 measurementId: "G-067PR7PJVE"
