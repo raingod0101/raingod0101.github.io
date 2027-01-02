@@ -318,7 +318,14 @@
     const DEVICE_REGISTRY_ROOT = 'raingod_device_registry';
 
     // ===== 登入冷卻狀態 =====
-    const COOLDOWN_BASE_MS = 10000; // 第一次失敗 10 秒
+    const COOLDOWN_MS = 30000;
+    const MAX_FAILED_ATTEMPTS = 5; // 連續輸入錯誤 5 次才冷卻
+    const CREDENTIAL_ERROR_CODES = new Set([
+      'auth/user-not-found',
+      'auth/wrong-password',
+      'auth/invalid-credential',
+      'auth/invalid-login-credentials'
+    ]);
     let signinFailedAttempts = 0;
     let signinCooldownUntil = 0;
     let signinCooldownTimer = null;
@@ -368,17 +375,31 @@
       }
     }
 
-    function applySigninCooldown() {
+    // 記錄一次帳密錯誤，達上限時開始冷卻；回傳要附加在錯誤原因後的說明
+    function recordSigninFailure() {
       signinFailedAttempts += 1;
-      // 第一次失敗 10s，第二次 100s，第三次 1000s (10^3 秒)，依此類推
-      const exponent = Math.max(0, signinFailedAttempts - 1);
-      const cooldownMs = COOLDOWN_BASE_MS * Math.pow(10, exponent);
-      signinCooldownUntil = Date.now() + cooldownMs;
+      if (signinFailedAttempts < MAX_FAILED_ATTEMPTS) {
+        return `（已連續失敗 ${signinFailedAttempts} 次，滿 ${MAX_FAILED_ATTEMPTS} 次需等待 30 秒）`;
+      }
+      signinFailedAttempts = 0;
+      signinCooldownUntil = Date.now() + COOLDOWN_MS;
       updateSigninButtonState();
-      const remainSec = Math.ceil(cooldownMs / 1000);
-      showNotice('signin-notice', `登入失敗次數過多，請等待 ${formatCountdown(cooldownMs)} 後再試。`, 'warning');
+      return `（已連續失敗 ${MAX_FAILED_ATTEMPTS} 次，請等待 ${formatCountdown(COOLDOWN_MS)}後再試）`;
     }
 
+    function describeSigninError(err) {
+      const code = (err && err.code) || '';
+      switch (code) {
+        case 'auth/user-not-found': return '這個帳號不存在，請確認帳號或先註冊。';
+        case 'auth/wrong-password': return '密碼不正確。';
+        case 'auth/invalid-credential':
+        case 'auth/invalid-login-credentials': return '密碼不正確，或這個帳號不存在。';
+        case 'auth/user-disabled': return '這個帳號已被停用，請聯絡管理員。';
+        case 'auth/too-many-requests': return '這個帳號或網路嘗試登入太多次，已被 Firebase 暫時鎖定，請稍後再試。';
+        case 'auth/network-request-failed': return '網路連線異常，請檢查網路後再試。';
+        default: return `登入失敗：${code || (err && err.message) || '未知錯誤'}`;
+      }
+    }
     function resetSigninCooldown() {
       signinFailedAttempts = 0;
       signinCooldownUntil = 0;
@@ -483,26 +504,10 @@
       } catch (err) {
         console.error('[login] Firebase sign-in failed:', err && err.code, err);
         // 不自動重試；錯誤已記錄並顯示給使用者。
-        let msg = '登入失敗';
-        // 錯誤訊息不要太細：避免明確洩漏帳號是否存在
-        if (err && err.code === 'auth/user-not-found') {
-          msg = '帳號或密碼不正確。';
-        } else if (err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')) {
-          msg = '帳號或密碼不正確。';
-        } else if (err && err.code === 'auth/network-request-failed') {
-          msg = '網路連線異常，請檢查網路後再試。';
-        } else if (err && err.code === 'auth/too-many-requests') {
-          msg = '嘗試次數過多，請稍後再試。';
-        } else if (err && err.message) {
-          // 避免直接顯示 Firebase 原始訊息，保持模糊
-          msg = '登入失敗，請檢查帳號或密碼。';
-        }
+        let msg = describeSigninError(err);
+        // 只有帳密錯誤才計次；斷網、停用、Firebase 鎖定等不計
+        if (err && CREDENTIAL_ERROR_CODES.has(err.code)) msg += recordSigninFailure();
         showNotice(noticeId, msg, 'error');
-
-        // 套用冷卻（僅針對認證失敗，網路錯誤可視情況決定；此處統一冷卻）
-        applySigninCooldown();
-
-        // 冷卻期間按鈕保持禁用，由 updateSigninButtonState 管理
       } finally {
         // 注意：若觸發冷卻，updateSigninButtonState 會維持 disabled 狀態；
         // 若無冷卻（例如驗證錯誤未進入冷卻），則恢復按鈕。

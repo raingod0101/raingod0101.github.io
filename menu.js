@@ -839,6 +839,9 @@
     let sessionWatchHandler = null;
     let sessionKicked = false;
     let currentSessionToken = null;
+    const SESSION_KICK_MESSAGE = '您的帳號已在其他頁面或裝置開啟，本頁將回到主頁。';
+    // 主頁與登入頁不搶佔 session，否則被踢回主頁後會反過來踢掉新頁面，形成互踢
+    const sessionPassivePages = new Set(['', 'index.html', 'login.html']);
 
     function stopSessionWatch() {
         if (sessionWatchRef && sessionWatchHandler) {
@@ -867,21 +870,18 @@
         if (sessionKicked) return;
         sessionKicked = true;
         stopSessionWatch();
-        const currentUid = firebase.auth().currentUser?.uid || activeAccountUid;
-        if (currentUid) {
-            try { sessionRef(currentUid).remove().catch(() => {}); } catch (e) {}
-        }
-        showNonBlockingNotice(reason || '您的帳號已在其他地方登入，本頁將自動登出。');
-        const redirect = () => { window.location.href = baseUrl; };
-        setTimeout(() => {
-            firebase.auth().signOut().then(redirect).catch(redirect);
-        }, 800);
+        // session 已屬於新的頁面，離開時不可刪除它
+        currentSessionToken = null;
+        showNonBlockingNotice(reason || SESSION_KICK_MESSAGE);
+        // 只回主頁、不登出：同一瀏覽器的分頁共用登入狀態，登出會連新分頁一起登出
+        setTimeout(() => { window.location.href = baseUrl; }, 800);
     }
 
     function releaseSession(uid = firebase.auth().currentUser?.uid || activeAccountUid) {
         if (!uid) return;
         try {
             stopSessionWatch();
+            if (!currentSessionToken) return;
             currentSessionToken = null;
             sessionRef(uid).remove().catch(() => {});
         } catch (e) {}
@@ -889,6 +889,7 @@
 
     async function claimSession(user) {
         if (!canWriteRaingodDb() || !user || !user.uid) return;
+        if (sessionPassivePages.has(currentPage)) return;
         stopSessionWatch();
         sessionKicked = false;
 
@@ -901,7 +902,7 @@
             if (!val || !val.sessionId) return;
             if (val.uid !== user.uid) return;
             if (val.sessionId === sessionId) return;
-            kickOut('您的帳號已在其他地方登入，本頁將自動登出。');
+            kickOut(SESSION_KICK_MESSAGE);
         };
 
         sessionWatchRef = mySessionRef;
@@ -926,7 +927,7 @@
             const check = await mySessionRef.once('value');
             const val = check.val();
             if (val && val.uid === user.uid && val.sessionId && val.sessionId !== sessionId) {
-                kickOut('您的帳號已在其他地方登入，本頁將自動登出。');
+                kickOut(SESSION_KICK_MESSAGE);
             }
         } catch (e) {}
     }
